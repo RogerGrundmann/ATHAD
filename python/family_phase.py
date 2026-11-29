@@ -80,6 +80,52 @@ for txt, xy in (("LIQUID", (430, 400)), ("ICE", (180, 3e-4)), ("VAPOUR", (560, 3
                 ("ABOVE THE CRITICAL TEMPERATURE\nno liquid at any pressure", (1120, 3e-5))):
     ax.text(*xy, txt, fontsize=8.5, color=MUTED, ha="center", va="center", weight="bold", alpha=0.85)
 
+# ---------- two reference columns, computed (not model output) ----------
+REF = "#4a4a4a"
+# (1) today's Earth: US Standard Atmosphere 1976 to 47 km; water at 70 % relative humidity in the troposphere,
+#     5 ppmv above the tropopause
+def us_std():
+    layers = [(0.0, 288.15, -6.5e-3, 1.01325), (11.0, 216.65, 0.0, None), (20.0, 216.65, 1.0e-3, None),
+              (32.0, 228.65, 2.8e-3, None), (47.0, 270.65, 0.0, None)]
+    g0, Rd = 9.80665, 287.053
+    zs, Ts, ps = [], [], []
+    p_b = 1.01325
+    for n in range(4):
+        z0, T0, L, _ = layers[n]; z1 = layers[n + 1][0]
+        for z in np.linspace(z0, z1, 60, endpoint=(n == 3)):
+            dz = (z - z0) * 1e3
+            T = T0 + L * dz
+            p = p_b * ((T / T0) ** (-g0 / (Rd * L)) if L != 0 else math.exp(-g0 * dz / (Rd * T0)))
+            zs.append(z); Ts.append(T); ps.append(p)
+        dz1 = (z1 - z0) * 1e3; T1 = T0 + L * dz1
+        p_b = p_b * ((T1 / T0) ** (-g0 / (Rd * L)) if L != 0 else math.exp(-g0 * dz1 / (Rd * T0)))
+    zs, Ts, ps = map(np.array, (zs, Ts, ps))
+    trop = zs <= 11.0
+    pw = np.where(trop, 0.70 * np.where(Ts >= TT, p_sat_liquid(Ts), p_sat_ice(Ts)), 5e-6 * ps)
+    return Ts, ps, pw
+Te, pe, pwe = us_std()
+ax.plot(Te, pe, color=REF, lw=0.9, ls=(0, (4, 3)), alpha=0.7)
+ax.plot(Te, pwe, color=REF, lw=1.6, ls="-.")
+ax.plot(Te[0], pwe[0], "*", ms=11, color=REF, mec="white", mew=1.0, zorder=5)
+ax.annotate("today's Earth\n(US Standard Atmosphere,\n70 % RH, 5 ppmv aloft)", (Te[0], pwe[0]), (380, 2e-2 * 0.25),
+            fontsize=8.5, color=INK, arrowprops=dict(arrowstyle="-", color=REF, lw=0.8))
+ax.plot([], [], color=REF, lw=1.6, ls="-.", marker="*", ms=8, label="today's Earth")
+# (2) the 1D runaway structure of a PURE-steam column: the dry adiabat of steam up from the ATHAD surface (1500 K,
+#     250 bar) until it meets the saturation curve, then the saturation curve itself (for pure steam the moist adiabat
+#     IS the saturation curve) up to a 220 K top. Constant R/cp = 0.19 (steam, cp ~2.4 kJ/(kg K) at 1000-1500 K).
+kap = 0.19
+Ta = np.linspace(1500.0, 200.0, 2000)
+pa = 250.0 * (Ta / 1500.0) ** (1.0 / kap)
+ps_ = np.where(Ta < TC, p_sat_liquid(np.clip(Ta, TT, TC)), np.inf)
+cross = int(np.argmax(pa > ps_))                     # first temperature where the adiabat is supersaturated
+Tsat = np.linspace(Ta[cross], 220.0, 300)
+psat_branch = np.where(Tsat >= TT, p_sat_liquid(np.clip(Tsat, TT, TC)), p_sat_ice(np.minimum(Tsat, TT)))
+ax.plot(np.r_[Ta[:cross], Tsat], np.r_[pa[:cross], psat_branch], color=REF, lw=1.6, ls=":")
+ax.annotate("pure-steam 1D runaway column\n(dry adiabat from 1500 K, 250 bar,\nthen the saturation curve)",
+            (Ta[cross] + 40, 250.0 * ((Ta[cross] + 40) / 1500.0) ** (1.0 / kap)), (760, 1.5e-3),
+            fontsize=8.5, color=INK, arrowprops=dict(arrowstyle="-", color=REF, lw=0.8))
+ax.plot([], [], color=REF, lw=1.6, ls=":", label="pure-steam 1D column")
+
 for (name, col, mk, desc, (Tp, txy)), path in zip(EPOCHS, a.logs):
     c = read_column(path, a.iter)
     T = np.array([r[1] for r in c]); p = np.array([r[2] for r in c]); pw = np.array([r[3] for r in c])
@@ -95,7 +141,7 @@ for (name, col, mk, desc, (Tp, txy)), path in zip(EPOCHS, a.logs):
                 arrowprops=dict(arrowstyle="-", color=col, lw=1.0))
     ax.plot([], [], color=col, lw=2.0, marker=mk, ms=6, label=name)
 
-ax.legend(loc="upper right", frameon=False, fontsize=8.5, bbox_to_anchor=(1.0, 0.86))
+ax.legend(loc="lower right", frameon=False, fontsize=8.5, bbox_to_anchor=(1.0, 0.13))
 ax.set_xlabel("temperature [K]")
 ax.set_ylabel("pressure [bar]  (solid: water vapour partial pressure; dashed: total)")
 ax.grid(True, which="major", color=GRID, lw=0.6); ax.set_axisbelow(True)
@@ -104,6 +150,7 @@ ax.set_title("The three Hadean epochs on water's phase diagram", loc="left", fon
 fig.text(0.012, 0.012, f"Equatorial column, iteration {a.iter} of each model's default run. Filled marker: the ground; "
          "open marker: the lowest condensing level.\nThe profiles are the models' own and are prescribed on their "
          "default branch -- not a converged climate. Curves: IAPWS saturation and sublimation.\n"
+         "Grey: reference columns computed here, not model output.\n"
          "Times: rough literature estimates after the Moon-forming impact (e.g. Zahnle et al. 2007), not set by the models, "
          "which all run with the 4.4-billion-year-old faint Sun.",
          fontsize=7.5, color=MUTED)
