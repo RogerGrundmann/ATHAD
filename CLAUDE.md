@@ -1127,6 +1127,29 @@ blend, the ground and with it the column falling 4.5 K per 100 iterations. **Not
 where the sign is the other way: here level 1 is warmer than the ground after the diffusion ramp, so the pass
 warmed it. Register row HAD-SURF-BC.
 
+## AGNI benchmark (a): ATHAD's column through non-grey radiation (2026-11-29) -- the OLR does not move
+
+Register row HAD-AGNI-BENCH. **AGNI** (Nicholls et al. 2025, Apache-2.0): a 1D radiative-convective model for
+atmospheres over magma oceans, SOCRATES correlated-k radiation, real-gas equations of state; the atmosphere module of
+PROTEUS. Installed 2026-11-29 in `~/src/AGNI`, OUTSIDE SynologyDrive (~2 GB with `~/.julia`; Julia 1.13.4 from juliaup;
+`RAD_DIR`, `FC_DIR` in `~/.bashrc`; its fast test suite passed). Files: `python/agni_benchmark/` -- `make_column.py`
+(the equatorial column of a run log as AGNI's `p [Pa], T [K]` CSV), `config_a.toml`, `run_a.sh`, outputs and plots in
+`out_a/` (AGNI's 51 MB runtime copy of the spectral file is deleted after the run).
+
+**Set-up:** the equatorial column at iteration 500 of `run_1000` (2026-11-27, default configuration): 41 levels, 1489.8 K
+at 249.97 bar to 221.1 K at 2e-4 bar. AGNI interpolates it to 100 levels and computes the fluxes with NO solving
+(`solver = ""`), clear sky, 64-band `Proudspire` spectral file, ATHAD's eight gases at their reference mole fractions --
+all eight and the collision-induced continua that matter at 250 bar (H2O-H2O, CO2-CO2, CO2-H2O, N2-H2O) are in the file.
+
+**Result: AGNI's outgoing long-wave flux is 135.58 W/m2, ATHAD's for the same column 135.5 -- 0.05 %.** The upward flux
+equals the local sigma*T^4 at EVERY level (3430 against 3435 W/m2 at 1.04 bar and 496 K, 224 against 222 at 0.06 bar,
+135.58 against sigma*T_top^4 = 135.51 at the top): the column is opaque in every band, the windows included, right up
+into the 221 K isothermal top, which still holds ~140 kg/m2 of water above 0.02 bar. **So greyness is not what pins
+the OLR to `t_skin`**: of item 73's three candidates (the 1500 K surface, kappa, the greyness), the greyness is excluded
+FOR THE OUTGOING FLUX THROUGH THE PRESCRIBED PROFILE -- the pin is the profile (an isothermal top at `t_skin` over a
+column too thick to see through). What the prescribed profile itself is worth is benchmark (b), AGNI's own
+radiative-convective equilibrium for the same surface; not yet run.
+
 ## `ATM_GROUND_PROBE=1` -- what writes the ground row (2026-11-29), print-only, default 0
 
 `cAtmosphereModel.cpp`, `groundProbe()`. Snapshots `t` at i = 0 at 22 named stages of the time loop and sums, per

@@ -1,0 +1,24 @@
+[ INFO  ] Using configuration 'ATHAD column, benchmark (a)' 
+[ INFO  ] Setting up a new atmosphere struct 
+[ INFO  ] Loading thermodynamic data 
+[ INFO  ] Inserting stellar spectrum, Rayleigh coefficients 
+[ INFO  ] Loaded 8/14 gas opacities 
+[ INFO  ] Allocating atmosphere with initial composition: 
+[ INFO  ]       1 H2O      8.00e-01 (EOS_AQUA) 
+[ INFO  ]       2 CH4      1.40e-02 (EOS_VDW) 
+[ INFO  ]       3 NH3      1.40e-02 (EOS_VDW) 
+[ INFO  ]       4 CO       1.40e-02 (EOS_VDW) 
+[ INFO  ]       5 H2       1.40e-02 (EOS_CMS19) 
+[ INFO  ]       6 N2       3.00e-02 (EOS_VDW) 
+[ INFO  ]       7 SO2      1.40e-02 (EOS_VDW) 
+[ INFO  ]       8 CO2      1.00e-01 (EOS_VDW) 
+[ INFO  ] Setting T(p): csv 
+[ INFO  ] Solving with 'none' 
+[ INFO  ]     done 
+[ INFO  ] Photosphere located at τ=0.02 and λ=1.12 μm 
+[ INFO  ]     pressure: 333.15 mbar, temperature: 379.29 K 
+[ INFO  ]     radius: 1.03 R⊕, bulk density: 4954.7 kg/m^3 
+[ INFO  ] Exobase pressure < 2.00e-04 bar 
+[ INFO  ] Writing results 
+[ INFO  ] Plotting results 
+[ INFO  ] Model runtime: 39.64 seconds 
