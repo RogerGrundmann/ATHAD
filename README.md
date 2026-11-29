@@ -20,6 +20,10 @@
 
 **Sister family:** the same ATOM numerics run the giant planets -- [ATJUP](https://github.com/RogerGrundmann/ATJUP), [ATSAT](https://github.com/RogerGrundmann/ATSAT), [ATURAN](https://github.com/RogerGrundmann/ATURAN), [ATNEPT](https://github.com/RogerGrundmann/ATNEPT).
 
+**Comparable models:** [literature/](literature/README.md) compares the Hadean family with the published codes for
+the same epochs -- 1D steam-atmosphere and magma-ocean models (PROTEUS, Lichtenberg et al.), 3D runaway-greenhouse and
+steam-atmosphere GCMs (Generic PCM, ROCKE-3D) and the chemistry of the early atmosphere -- with links to each record.
+
 An atmospheric general-circulation model of the Earth at ~4.4 Ga: a finite-difference
 Navier–Stokes solver on a spherical shell with RK4 time integration and vertical
 coordinate stretching, applied to a ~250 bar, water-vapour-dominated atmosphere over a
@@ -43,6 +47,8 @@ tinyxml2/     Embedded TinyXML-2 XML parser
 param.py      Parameter definitions (generates .inc, .pxi and .xml at compile time)
 Makefile      Top-level build file
 CLAUDE.md     Project constants, invariants and open risks
+doc/          README figures
+literature/   Models comparable to the Hadean family, with references
 ```
 
 ## Prerequisites
