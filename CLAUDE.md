@@ -1159,6 +1159,17 @@ build = `8f994e7` with `ATM_SFC_COUPLE=1 ATM_PROGNOSTIC_T=1 ATM_SFC_ACCEL=1e4`, 
 files (every writer at 2, the restart dump included); the log differs only in timings and in the "rain fall found"
 cell, a tie on the 259.2 mm/d cap picked by thread order.
 
+**DECISION 2026-11-29 (the user's): the air sets T_s, and the column is NOT accelerated.** The 11-28 choice was that of
+the three things that cannot all hold -- the surface temperature, `kappa`, the greyness (item 73) -- the SURFACE
+TEMPERATURE gives, because it sets precipitation. Solved, it does not run toward the ~9500 K radiative-equilibrium
+surface: T2 above settles onto the level-1 air, and reaching 9500 K would need the whole column to warm, which takes
+years of physical time at 5.2e9 J/m2/K (item 47) and which `ATM_SFC_ACCEL` cannot shorten. Accelerating the column
+(operator splitting, a reduced spin-up heat capacity, a direct RC solve) was offered and declined. Consequences:
+**T_s is whatever the air makes it, so precipitation turns on what sets the column temperature** -- the work moves to
+`ATM_PROGNOSTIC_T` (what sets the top 60 km when `densities()` no longer pins it; the flip waits on that) and then to
+the kappa pair on the free branch (`ATM_PROGNOSTIC_T=1 ATM_RAD_DIRECT=1`, with its own baseline). `ATM_SKIN_TAU` stays
+withdrawn, and the kappa scan is still NOT to be re-run on the prescribed branch. No default changed.
+
 ## `ATM_CONV_ADJ_MOIST` -- saturated lapse in the convective adjustment (`dc00f01`, written 2026-10-10), default 0 = off
 
 `ConvectiveAdjustment.h`. The critical drop of a layer is the SATURATED one (`SaturationH2O::moistLapse`,
