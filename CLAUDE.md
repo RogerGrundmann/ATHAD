@@ -1118,6 +1118,23 @@ blend, the ground and with it the column falling 4.5 K per 100 iterations. **Not
 where the sign is the other way: here level 1 is warmer than the ground after the diffusion ramp, so the pass
 warmed it. Register row HAD-SURF-BC.
 
+## `ATM_GROUND_PROBE=1` -- what writes the ground row (2026-11-29), print-only, default 0
+
+`cAtmosphereModel.cpp`, `groundProbe()`. Snapshots `t` at i = 0 at 22 named stages of the time loop and sums, per
+stage, the change since the previous stage (cos-lat mean, equator k = 0, 90N k = 0, largest single change), printed at
+the diagnostic stride. The chain is continuous, so the stages add up to the row's total. Reads only; no byte check made
+(the calls return at once when unset and touch no physics array). Register row HAD-SURF-BC.
+
+**Measured** (python/gprobe_2026-11-29, 100 it from scratch, default config + `ATM_SFC_COUPLE=1` at ACCEL 1, so the
+ground's own balance can move it only ~1e-8 K per iteration; 24 threads, 11 min): the row falls **-1.91 K**, of which
+**`ConvectiveAdjustment` -1.79 K** (-1.75 of it in its first 5 calls) -- `ConvectiveAdjustment.h:115` starts the
+column at `i0 = 0` and writes it back at `:229`, so the ground is mixed into the first air segment, and `densities()`
+leaves the ground row alone, so the change stays -- the horizontal `damp_wiggles_t` passes **-0.15 K** (steady, ~-0.003 K
+per moist call), the coupled balance -0.0002 K, every other stage 0. `bcTheta` / `bcPhi` rewrite the pole row and the
+k = 0 seam only (+13.7 K at 90N, +4.9 K at the equator's k = 0 over the run), so point values there are not clean
+probes; the mean is. Not fixed: the ground out of the adjustment (`i0 = i_topography + 1`, as `ATM_T_DAMP_GROUND` did
+for the vertical pass) is the user's call. ATHAD_PERID's 1.46 K is not yet attributed.
+
 ## `ATM_SFC_COUPLE` -- the ground with a heat capacity against the actual level-1 air (`f9e9e5a`, 2026-11-28), default 0 = off
 
 `MultiLayerRadiation.h` (`sfc_couple_on`) and `apply_radiative_heating` in `cAtmosphereModel.cpp`. WHY: the
