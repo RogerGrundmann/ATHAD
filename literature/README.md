@@ -60,10 +60,10 @@ should be confirmed by a proper review before it goes into a README or a paper.
 3. **Benchmarking.** CHILI defines Earth and Venus magma-ocean test cases; PROTEUS is open source. Running ATHAD's
    column assumptions against either is the cheapest external check available.
 
-## A note on the family-phase figure's time labels
+## The family-phase figure's time labels
 
-The figure says ATHAD_COND is "a few million years later" and ATHAD_PERID "tens of millions of years later",
-following Zahnle et al. (2007) and Krissansen-Totton et al. (2021) (magma ocean ~1-2 Myr). **van Dijk, Nicholls &
-Lichtenberg (2025, under review) find magma-ocean lifetimes of ~30-500 Myr once tidal heating is fed back**, i.e.
-the steam epoch could last one to two orders of magnitude longer. The labels are therefore one end of a range that is
-open in the current literature, and the figure's footnote should say so if they are kept.
+The figure's labels are ranges, widened on 2026-11-29 after this check: ATHAD_COND "~1 to ~500 million years later"
+and ATHAD_PERID "~10 to several hundred million years later". The low end follows Zahnle et al. (2007) and
+Krissansen-Totton et al. (2021) (magma ocean ~1-2 Myr, CO₂ drawdown over ~10 Myr or more); the high end follows
+**van Dijk, Nicholls & Lichtenberg (2025, under review), who find magma-ocean lifetimes of ~30-500 Myr once tidal
+heating is fed back**. The models set none of these times -- all three run with the 4.4-billion-year-old faint Sun.

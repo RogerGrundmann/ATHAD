@@ -54,8 +54,8 @@ a = ap.parse_args()
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
 EPOCHS = [  # name, colour (validated 3-slot set, all pairs), marker, description, (T at which to point, text xy)
     ("ATHAD",       "#f47230", "o", "~4.4 billion years ago:\n250 bar steam over a magma ocean", (1150, (1120, 1.0))),
-    ("ATHAD_COND",  "#00b894", "s", "a few million years later: the steam\nrained out, 60 bar over a 240 °C sea", (430, (240, 60))),
-    ("ATHAD_PERID", "#257de0", "D", "tens of millions of years later:\n12 bar over a 70 °C ocean", (290, (330, 4e-4))),
+    ("ATHAD_COND",  "#00b894", "s", "~1 to ~500 million years later: the steam\nrained out, 60 bar over a 240 °C sea", (430, (180, 110))),
+    ("ATHAD_PERID", "#257de0", "D", "~10 to several hundred million years later:\n12 bar over a 70 °C ocean", (290, (330, 4e-4))),
 ]
 
 plt.rcParams.update({"font.size": 10, "axes.edgecolor": MUTED, "axes.labelcolor": INK,
@@ -151,9 +151,9 @@ fig.text(0.012, 0.012, f"Equatorial column, iteration {a.iter} of each model's d
          "open marker: the lowest condensing level.\nThe profiles are the models' own and are prescribed on their "
          "default branch -- not a converged climate. Curves: IAPWS saturation and sublimation.\n"
          "Grey: reference columns computed here, not model output.\n"
-         "Times: rough literature estimates after the Moon-forming impact (e.g. Zahnle et al. 2007), not set by the models, "
-         "which all run with the 4.4-billion-year-old faint Sun.",
+         "Times after the Moon-forming impact: literature ranges -- magma ocean ~1-2 Myr (Zahnle et al. 2007) to ~30-500 Myr "
+         "with tidal heating (van Dijk et al. 2025) --\nnot set by the models, which all run with the 4.4-billion-year-old faint Sun.",
          fontsize=7.5, color=MUTED)
-fig.tight_layout(rect=(0, 0.085, 1, 1))
+fig.tight_layout(rect=(0, 0.10, 1, 1))
 fig.savefig(a.o)
 print("wrote", a.o)
