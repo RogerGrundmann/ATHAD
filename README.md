@@ -2,9 +2,9 @@
 
 **Atmosphere of the Earth in the Hadean Eon.**
 
-<p align="center"><img src="https://raw.githubusercontent.com/RogerGrundmann/ATHAD/ATHAD/doc/ATHAD_globe.jpeg" width="520" alt="ATHAD: the surface on the globe"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/RogerGrundmann/ATHAD/ATHAD/doc/ATHAD_cutaway.png" width="720" alt="ATHAD: a cutaway of the atmosphere"></p>
 
-<p align="center"><sub>Surface temperature (°C) of the steam atmosphere over the magma ocean, 1168–1217 °C, coolest at the poles; white: surface-wind stream lines; north pole at the top. Arm <code>run_long_tied</code> (Tiedtke convection) at iteration 400, drawn from the level-0 radial slice with <code>literature/hadean_globe.py</code> (outside the repo).</sub></p>
+<p align="center"><sub>A wedge cut out of the planet: the two cut faces show the temperature of the steam atmosphere (1217 °C at the magma ocean, −52 °C at the top), the 647 K critical isotherm (cyan; below it water cannot be liquid), the overturning cells (white / green: the two senses of rotation of the meridional streamfunction) and the thin cloud deck at the top (thick white). The 293 km shell is exaggerated 6× in height. Iteration 500 of the default 1000-iteration run of 2026-11-27; the profile is prescribed on the default branch, so this is not a converged climate. Drawn with <code>python/cutaway3d.py</code> in <a href="https://github.com/RogerGrundmann/ATHAD">ATHAD</a>.</sub></p>
 
 **The Hadean family.** Three successive epochs of the early Earth, one model each, forked from one another with their full history so fixes cherry-pick in both directions:
 
@@ -13,6 +13,10 @@
 | **ATHAD** (this repo) | ~4.4 Ga, over the magma ocean | steam (H₂O-dominated), ~250 bar | molten or quenching rock, no topography |
 | [ATHAD_COND](https://github.com/RogerGrundmann/ATHAD_COND) | after the steam rained out | CO₂-dominated, 27–100 bar | liquid sea at 230–250 °C |
 | [ATHAD_PERID](https://github.com/RogerGrundmann/ATHAD_PERID) | after a peridotitic magma ocean solidified | CO₂-dominated, 5–20 bar | ocean at 20–150 °C |
+
+<p align="center"><img src="https://raw.githubusercontent.com/RogerGrundmann/ATHAD/ATHAD/doc/family_phase.png" width="720" alt="The three Hadean epochs on water's phase diagram"></p>
+
+<p align="center"><sub>The three epochs on water's phase diagram: the equatorial column of each model (solid: water-vapour partial pressure; dashed: total pressure) against the IAPWS saturation and sublimation curves. Filled marker: the ground; open marker: the lowest condensing level. Iteration 500 of each model's default 1000-iteration run of 2026-11-27, whose profile is prescribed on the default branch -- not a converged climate. Drawn with <code>python/family_phase.py</code> in <a href="https://github.com/RogerGrundmann/ATHAD">ATHAD</a>.</sub></p>
 
 **Sister family:** the same ATOM numerics run the giant planets -- [ATJUP](https://github.com/RogerGrundmann/ATJUP), [ATSAT](https://github.com/RogerGrundmann/ATSAT), [ATURAN](https://github.com/RogerGrundmann/ATURAN), [ATNEPT](https://github.com/RogerGrundmann/ATNEPT).
 

@@ -1,0 +1,110 @@
+#!/usr/bin/env python3
+"""The three Hadean epochs on water's phase diagram (draft for the README intros).
+
+Reads the equatorial column profile ("Column profile - equator, iter N") that each model prints in its run log,
+converts the water mass fraction to a partial pressure, and draws it against temperature over the IAPWS saturation
+and sublimation curves. Water's phase is decided by its PARTIAL pressure, so that is the solid line; the total
+pressure of the column is drawn thin and dashed for scale.
+
+    python3 family_phase.py ATHAD.log ATHAD_COND.log ATHAD_PERID.log --iter 500 -o family_phase.png
+"""
+import argparse, math, re
+import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+R_UNIV, M_H2O = 8314.46, 18.015
+TC, PC = 647.096, 220.64            # K, bar
+TT, PT = 273.16, 6.11657e-3         # K, bar
+
+def p_sat_liquid(T):                # IAPWS-95 auxiliary (Wagner & Pruss), bar
+    tau = 1.0 - T / TC
+    a = (-7.85951783, 1.84408259, -11.7866497, 22.6807411, -15.9618719, 1.80122502)
+    s = a[0]*tau + a[1]*tau**1.5 + a[2]*tau**3 + a[3]*tau**3.5 + a[4]*tau**4 + a[5]*tau**7.5
+    return PC * np.exp(TC / T * s)
+
+def p_sat_ice(T):                   # IAPWS 2011 sublimation, bar
+    th = T / TT
+    a = (-0.212144006e2, 0.273203819e2, -0.610598130e1)
+    b = (0.333333333e-2, 0.120666667e1, 0.170333333e1)
+    return PT * np.exp(sum(ai * th**bi for ai, bi in zip(a, b)) / th)
+
+def read_column(path, it):
+    lines = open(path, errors="replace").read().splitlines()
+    head = [n for n, l in enumerate(lines) if re.search(r"Column profile .* equator, iter %d\b" % it, l)]
+    if not head:
+        raise SystemExit(f"{path}: no equatorial column at iter {it}")
+    rows = []
+    for l in lines[head[-1] + 2:]:
+        f = l.split()
+        if len(f) < 11 or not f[0].isdigit():
+            break
+        z, T, p, R, q = float(f[1]), float(f[2]), float(f[3]), float(f[5]), float(f[6])
+        x = q * R_UNIV / (M_H2O * R)          # mole fraction of water vapour in the gas
+        rows.append((z, T, p, x * p, f[10]))
+    return rows
+
+ap = argparse.ArgumentParser()
+ap.add_argument("logs", nargs=3)
+ap.add_argument("--iter", type=int, default=500)
+ap.add_argument("-o", default="family_phase.png")
+a = ap.parse_args()
+
+INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
+EPOCHS = [  # name, colour (validated 3-slot set, all pairs), marker, description, (T at which to point, text xy)
+    ("ATHAD",       "#f47230", "o", "~4.4 Ga: 250 bar steam\nover a magma ocean", (1150, (1180, 1.2))),
+    ("ATHAD_COND",  "#00b894", "s", "after the steam rained out:\n60 bar over a 240 °C sea", (430, (240, 60))),
+    ("ATHAD_PERID", "#257de0", "D", "after the magma froze:\n12 bar over a 70 °C ocean", (290, (330, 4e-4))),
+]
+
+plt.rcParams.update({"font.size": 10, "axes.edgecolor": MUTED, "axes.labelcolor": INK,
+                     "xtick.color": MUTED, "ytick.color": MUTED, "text.color": INK})
+fig, ax = plt.subplots(figsize=(9.0, 6.4), dpi=150)
+ax.set_yscale("log")
+ax.set_xlim(150, 1600); ax.set_ylim(1e-5, 1000)
+
+# phase regions and boundaries
+Tl = np.linspace(TT, TC, 400); Ti = np.linspace(150, TT, 200)
+ax.fill_between(Tl, p_sat_liquid(Tl), 1000, color="#eef4fb", lw=0)         # liquid
+ax.fill_between(Ti, p_sat_ice(Ti), 1000, color="#f1f1f1", lw=0)            # ice
+ax.fill_between([TC, 1600], 1e-5, 1000, color="#f8f1ea", lw=0)             # T > T_c: no liquid at any pressure
+ax.plot(Tl, p_sat_liquid(Tl), color=MUTED, lw=1.2)
+ax.plot(Ti, p_sat_ice(Ti), color=MUTED, lw=1.2)
+ax.plot([TC, TC], [1e-5, 1000], color=MUTED, lw=0.8, ls=":")
+ax.plot([TC, 1600], [PC, PC], color=MUTED, lw=0.8, ls=":")
+ax.plot([TC], [PC], "o", ms=5, color=INK)
+ax.annotate("critical point\n647 K, 221 bar", (TC, PC), (TC + 30, PC * 2.2), fontsize=8.5, color=MUTED,
+            arrowprops=dict(arrowstyle="-", color=MUTED, lw=0.6))
+for txt, xy in (("LIQUID", (430, 400)), ("ICE", (180, 3e-4)), ("VAPOUR", (560, 3e-5)),
+                ("ABOVE THE CRITICAL TEMPERATURE\nno liquid at any pressure", (1120, 3e-5))):
+    ax.text(*xy, txt, fontsize=8.5, color=MUTED, ha="center", va="center", weight="bold", alpha=0.85)
+
+for (name, col, mk, desc, (Tp, txy)), path in zip(EPOCHS, a.logs):
+    c = read_column(path, a.iter)
+    T = np.array([r[1] for r in c]); p = np.array([r[2] for r in c]); pw = np.array([r[3] for r in c])
+    ax.plot(T, p, color=col, lw=0.9, ls=(0, (4, 3)), alpha=0.7)                 # total pressure, for scale
+    ax.plot(T, pw, color=col, lw=2.0, solid_capstyle="round")                  # water partial pressure
+    ax.plot(T[0], pw[0], mk, ms=8, color=col, mec="white", mew=1.5, zorder=5)  # surface
+    cond = [i for i, r in enumerate(c) if r[4] == "CONDENSING"]
+    if cond and cond[0] > 0:                                                   # lowest condensing level (not the ground)
+        i = cond[0]
+        ax.plot(T[i], pw[i], mk, ms=8, mfc="white", mec=col, mew=1.8, zorder=5)
+    n = int(np.argmin(abs(T - Tp)))
+    ax.annotate(f"{name}\n{desc}", (T[n], pw[n]), txy, fontsize=8.5, color=INK,
+                arrowprops=dict(arrowstyle="-", color=col, lw=1.0))
+    ax.plot([], [], color=col, lw=2.0, marker=mk, ms=6, label=name)
+
+ax.legend(loc="upper right", frameon=False, fontsize=8.5, bbox_to_anchor=(1.0, 0.86))
+ax.set_xlabel("temperature [K]")
+ax.set_ylabel("pressure [bar]  (solid: water vapour partial pressure; dashed: total)")
+ax.grid(True, which="major", color=GRID, lw=0.6); ax.set_axisbelow(True)
+for s in ("top", "right"): ax.spines[s].set_visible(False)
+ax.set_title("The three Hadean epochs on water's phase diagram", loc="left", fontsize=12, color=INK, pad=10)
+fig.text(0.012, 0.012, f"Equatorial column, iteration {a.iter} of each model's default run. Filled marker: the ground; "
+         "open marker: the lowest condensing level.\nThe profiles are the models' own and are prescribed on their "
+         "default branch -- not a converged climate. Curves: IAPWS saturation and sublimation.",
+         fontsize=7.5, color=MUTED)
+fig.tight_layout(rect=(0, 0.06, 1, 1))
+fig.savefig(a.o)
+print("wrote", a.o)
