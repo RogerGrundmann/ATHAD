@@ -23,6 +23,7 @@ ap.add_argument("--wedge", type=float, nargs=2, default=(0.0, 90.0), help="longi
 ap.add_argument("--cloud", type=float, default=1.0, help="condensate threshold [g/kg]")
 ap.add_argument("--title", default="ATHAD -- inside the steam atmosphere over the magma ocean")
 ap.add_argument("--size", type=int, nargs=2, default=(1600, 1200))
+ap.add_argument("--cloudview", default="", help="Hadean_Atm_cloudview_<n>.vtk: colour the outer skin by its PhotoRGB (layer 0)")
 ap.add_argument("--zmax", type=float, default=0.0, help="show only the shell below this height [km] (0: all)")
 ap.add_argument("--ground", choices=("lava", "sea"), default="lava", help="colour ramp of the ground")
 ap.add_argument("--ground-name", default="magma ocean", help="label of the ground")
@@ -165,7 +166,35 @@ for f in faces:
 
 # outer skin: the top of the domain on the kept longitudes, pale (the planet seen from outside is its cloud deck)
 ex2 = vtk.vtkExtractGrid(); ex2.SetInputData(vol); ex2.SetVOI(ni - 1, ni - 1, 0, nj - 1, 0, len(order) - 1); ex2.Update()
-skin, _ = surface_actor(ex2.GetOutput(), None, color=(0.90, 0.91, 0.94), opacity=1.0)
+skin_grid = ex2.GetOutput()
+if a.cloudview:
+    # PhotoRGB of cloudview layer 0 (the whole column's condensate, a colour recipe, not radiative transfer),
+    # matched to the skin by rounded latitude and longitude
+    cr = vtk.vtkStructuredGridReader(); cr.SetFileName(a.cloudview); cr.ReadAllColorScalarsOn(); cr.Update()
+    cg = cr.GetOutput(); cn = cg.GetDimensions()[0] * cg.GetDimensions()[1]       # one layer
+    cp = ns.vtk_to_numpy(cg.GetPoints().GetData())[:cn].astype(float)
+    rgb = ns.vtk_to_numpy(cg.GetPointData().GetArray("PhotoRGB"))[:cn].astype(float)
+    if rgb.max() <= 1.0: rgb = rgb * 255.0
+    cu = cp / np.linalg.norm(cp, axis=1, keepdims=True)
+    key = lambda la, lo: (int(round(la)), int(round(lo)) % 360)
+    table = {key(la, lo): c for la, lo, c in zip(np.degrees(np.arcsin(np.clip(cu[:, 2], -1, 1))),
+                                                  np.degrees(np.arctan2(cu[:, 1], cu[:, 0])), rgb)}
+    sp = ns.vtk_to_numpy(skin_grid.GetPoints().GetData()).astype(float)
+    su = sp / np.linalg.norm(sp, axis=1, keepdims=True)
+    cols = np.array([table.get(key(la, lo), (229, 232, 240)) for la, lo in
+                     zip(np.degrees(np.arcsin(np.clip(su[:, 2], -1, 1))), np.degrees(np.arctan2(su[:, 1], su[:, 0])))],
+                    dtype=np.uint8)
+    ca_ = ns.numpy_to_vtk(cols, deep=1, array_type=vtk.VTK_UNSIGNED_CHAR); ca_.SetName("PhotoRGB")
+    skin_grid.GetPointData().AddArray(ca_)
+    gfs = vtk.vtkStructuredGridGeometryFilter(); gfs.SetInputData(skin_grid)
+    nms = vtk.vtkPolyDataNormals(); nms.SetInputConnection(gfs.GetOutputPort()); nms.SplittingOff()
+    ms = vtk.vtkPolyDataMapper(); ms.SetInputConnection(nms.GetOutputPort())
+    ms.SetScalarModeToUsePointFieldData(); ms.SelectColorArray("PhotoRGB"); ms.SetColorModeToDirectScalars()
+    ms.ScalarVisibilityOn()
+    skin = vtk.vtkActor(); skin.SetMapper(ms)
+    print("cloudview: skin coloured from", a.cloudview, " matched", len(table), "columns")
+else:
+    skin, _ = surface_actor(skin_grid, None, color=(0.90, 0.91, 0.94), opacity=1.0)
 skin.GetProperty().SetAmbient(0.3); ren.AddActor(skin)
 
 # colour bar and text
@@ -183,6 +212,8 @@ crit = Tlo < T_CRIT_C < Thi
 text(f"cut faces: temperature;  " + ("cyan: the critical isotherm, 647 K (no liquid water below it);  " if crit else "") +
      f"white / green: the overturning cells (meridional streamfunction, two senses of rotation);  "
      f"thick white: the cloud deck (condensate > {a.cloud:g} g/kg)", 30, 50, 14, (0.75, 0.75, 0.75))
+if a.cloudview:
+    text("outer surface: the cloudview colour (condensate column above the ground, a recipe, not radiative transfer)", 30, 75, 14, (0.75, 0.75, 0.75))
 text((f"lowest {h[-1]/1e3:.0f} km of the {h_top/1e3:.0f} km shell shown, " if a.zmax > 0 else f"shell ({h_top/1e3:.0f} km) ") + f"exaggerated {a.exag:g}x in height (true radius from the layer heights).  Prescribed profile on the "
      f"default branch, not a converged climate.", 30, 25, 14, (0.75, 0.75, 0.75))
 
