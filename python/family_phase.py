@@ -72,6 +72,7 @@ ax.fill_between([TC, 1600], 1e-5, 1000, color="#f8f1ea", lw=0)             # T >
 ax.plot(Tl, p_sat_liquid(Tl), color=MUTED, lw=1.2)
 ax.plot(Ti, p_sat_ice(Ti), color=MUTED, lw=1.2)
 ax.plot([TC, TC], [1e-5, 1000], color=MUTED, lw=0.8, ls=":")
+ax.plot([TT, TT], [PT, 1000], color=MUTED, lw=0.8, ls=":")          # ice / liquid: the melting line, ~vertical at 273.16 K
 ax.plot([TC, 1600], [PC, PC], color=MUTED, lw=0.8, ls=":")
 ax.plot([TC], [PC], "o", ms=5, color=INK)
 ax.annotate("critical point\n647 K, 221 bar", (TC, PC), (TC + 30, PC * 2.2), fontsize=8.5, color=MUTED,
