@@ -1169,6 +1169,10 @@ years of physical time at 5.2e9 J/m2/K (item 47) and which `ATM_SFC_ACCEL` canno
 `ATM_PROGNOSTIC_T` (what sets the top 60 km when `densities()` no longer pins it; the flip waits on that) and then to
 the kappa pair on the free branch (`ATM_PROGNOSTIC_T=1 ATM_RAD_DIRECT=1`, with its own baseline). `ATM_SKIN_TAU` stays
 withdrawn, and the kappa scan is still NOT to be re-run on the prescribed branch. No default changed.
+**ATHAD ONLY** (the user, 2026-11-29): it is NOT carried to ATHAD_COND or ATHAD_PERID. It answers ATHAD's own
+contradiction (`tau_s` 2.26e6 against a 1408 K surface), which no sibling has been measured to share, and in both
+siblings the radiative-equilibrium and actual level-1 air agree to < 0.2 K, so the ground-follows-the-air result does
+not transfer. Their grounds (a 513 K and an 85 C sea) are decided on their own measurements, after HAD-SURF-BC.
 
 ## `ATM_CONV_ADJ_MOIST` -- saturated lapse in the convective adjustment (`dc00f01`, written 2026-10-10), default 0 = off
 
