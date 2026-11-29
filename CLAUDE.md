@@ -1132,8 +1132,25 @@ column at `i0 = 0` and writes it back at `:229`, so the ground is mixed into the
 leaves the ground row alone, so the change stays -- the horizontal `damp_wiggles_t` passes **-0.15 K** (steady, ~-0.003 K
 per moist call), the coupled balance -0.0002 K, every other stage 0. `bcTheta` / `bcPhi` rewrite the pole row and the
 k = 0 seam only (+13.7 K at 90N, +4.9 K at the equator's k = 0 over the run), so point values there are not clean
-probes; the mean is. Not fixed: the ground out of the adjustment (`i0 = i_topography + 1`, as `ATM_T_DAMP_GROUND` did
-for the vertical pass) is the user's call. ATHAD_PERID's 1.46 K is not yet attributed.
+probes; the mean is. Fixed by `ATM_CONV_ADJ_GROUND` (below). ATHAD_PERID's 1.46 K is not yet attributed.
+
+## `ATM_CONV_ADJ_GROUND` -- the convective adjustment leaves the ground row alone (2026-11-29), DEFAULT 1, =0 restores
+
+**This changes the default: every number in this file from before it belongs to the old branch.**
+`ConvectiveAdjustment.h`: the column starts at the first air row, `i0 = i_topography + 1`, instead of `i0 = 0`; the bottom
+air layer's lower face is the ground itself (`p_stat` at `i0 - 1`), so it keeps the mass it has in the atmosphere. The
+ground row is not an air cell (it carries `MultiLayerRadiation`'s surface balance and `densities()` hangs the column from
+it); with `i0 = 0` it was mixed into the first air segment, and `densities()` does not restore it. Same pattern as
+`ATM_T_DAMP_GROUND`. The user's instruction ("fix the ground row in the convective adjustment").
+
+**Byte check** (python/caground_2026-11-29, 2 it from scratch, 4 threads, every writer at 2, panorama included): new
+binary with `=0` against the binary before the knob (`10fdd0b`), 16 / 16 output files identical; the new default 5 / 16.
+**The probe again** (same setup as above, 100 it, `ATM_SFC_COUPLE=1` at ACCEL 1, 24 threads, 13 min): the
+`ConvectiveAdjustment` stage is **0** at every point; the ground row's cos-lat mean change over 100 it is **-0.141 K**
+against -1.91 K, all of it the horizontal `damp_wiggles_t` passes (-0.141 K, steady), the coupled balance -0.0003 K.
+`bcTheta`'s pole-row copy is the only other writer (+3.7 K at 90N, zero weight in the mean). The adjustment itself is
+unchanged in behaviour: 100 % of columns, ~980 000 layers, enthalpy drift 1.2e-15. Still open: whether the horizontal
+smoothing passes should also leave the ground row alone (register row HAD-SURF-BC).
 
 ## `ATM_SFC_COUPLE` -- the ground with a heat capacity against the actual level-1 air (`f9e9e5a`, 2026-11-28), default 0 = off
 

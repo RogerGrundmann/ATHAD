@@ -112,7 +112,18 @@ public:
                 // No topography in ATHAD (invariant 1), so the fluid column is the whole
                 // column. Kept as i0/i1 rather than hard-coded so the routine still reads
                 // correctly if a sibling with topography picks it up.
-                const int i0 = 0, i1 = m.im - 1;
+                //
+                // ATM_CONV_ADJ_GROUND (default 1, =0 restores the old i0 = 0): the column starts at the
+                // first AIR row, i_topography + 1. The ground row is not an air cell -- it carries
+                // MultiLayerRadiation's surface balance and densities() hangs the column from it -- and
+                // with i0 = 0 it was mixed into the first air segment whenever that layer was steeper
+                // than the adiabat. Measured (ATM_GROUND_PROBE, python/gprobe_2026-11-29, 100 it,
+                // ATM_SFC_COUPLE=1 at ACCEL 1): this routine wrote -1.79 of the ground row's -1.91 K.
+                // The bottom air layer's lower face is then the ground itself (p_stat at i0 - 1), so it
+                // keeps the mass it has in the atmosphere. Same pattern as ATM_T_DAMP_GROUND.
+                static const bool keep_ground = [](){
+                    const char* e = getenv("ATM_CONV_ADJ_GROUND"); return !e || atoi(e) != 0; }();
+                const int i0 = keep_ground ? m.i_topography[j][k] + 1 : 0, i1 = m.im - 1;
                 if (i1 - i0 < 1) continue;
 
                 // Mass weights and the per-layer critical drop.
@@ -125,7 +136,7 @@ public:
                 bool ok = true;
                 for (int i = i0; i <= i1; i++) {
                     const double p_lo = (i > i0) ? 0.5 * (m.p_stat.x[i-1][j][k] + m.p_stat.x[i][j][k])
-                                                 : m.p_stat.x[i0][j][k];
+                                      : (i0 > 0 ? m.p_stat.x[i0-1][j][k] : m.p_stat.x[i0][j][k]);
                     const double p_hi = (i < i1) ? 0.5 * (m.p_stat.x[i][j][k] + m.p_stat.x[i+1][j][k])
                                                  : m.p_stat.x[i1][j][k];
                     w[i]     = p_lo - p_hi;
