@@ -1,0 +1,95 @@
+# Benchmark (b1): AGNI's OWN radiative-convective equilibrium for ATHAD's surface and composition, DRY (no condensation).
+# The outgoing long-wave flux this returns, against ATHAD's 135.5 W/m2 for the same column, is grey vs non-grey
+# GAS radiation alone: AGNI runs clear-sky here, while ATHAD's top is ~100 % cloud opacity (README item 84).
+# Register row HAD-AGNI-BENCH; (b), AGNI's own equilibrium for the same surface, follows.
+title = "ATHAD surface, benchmark (b1), dry RCE"
+
+[planet]
+    tmp_surf        = 1489.8            # ATHAD equator, iteration 500 of run_1000 (make_column.py)
+    instellation    = 966.3             # 0.71 S0 = 0.71 x 1361 W/m2 (faint young Sun), at TOA
+    albedo_b        = 0.50              # ATHAD's planetary albedo (albedo_cloud)
+    s0_fact         = 0.25              # global mean, as ATHAD's absorbed-SW budget
+    zenith_angle    = 60.0
+    surface_material= "greybody"
+    albedo_s        = 0.08              # ATHAD's albedo_surface
+    radius          = 6.371e6
+    gravity         = 9.81
+    flux_int        = 150.0             # ATHAD's geothermal_flux (only enters the energy budget printout)
+
+[files]
+    input_sf        = "/home/roger/src/AGNI/res/spectral_files/Proudspire/64/Proudspire.sf"   # checked against the gas list below
+    input_star      = "/home/roger/src/AGNI/res/stellar_spectra/sun.txt"
+    output_dir      = "/home/roger/SynologyDrive/Cloudstation_Notebook/ATHAD/python/agni_benchmark/out_b1/"
+    io_dir          = "/home/roger/src/AGNI/out_athad_b1/"
+
+[composition]
+    p_surf          = 249.9737          # ATHAD equator, bar
+    p_top           = 2.0e-4            # ATHAD's lid, bar
+    # ATHAD's reference mole fractions (CLAUDE.md "Atmospheric composition"), well mixed
+    vmr_dict        = { H2O=0.800, CO2=0.100, N2=0.030, CH4=0.014, NH3=0.014, H2=0.014, CO=0.014, SO2=0.014 }
+    condensates     = []
+
+[execution]
+    clean_output    = true
+    verbosity       = 1
+    max_steps       = 300
+    max_runtime     = 3600
+    num_levels      = 60
+    converge_atol   = 1.0e-1
+    converge_rtol   = 1.0e-4
+    converge_type   = 1
+    solution_type   = 1
+    solver          = "newton"          # radiative-convective equilibrium, surface fixed at tmp_surf (solution_type 1)
+    dx_max          = 200.0
+    initial_state   = ["csv", "/home/roger/SynologyDrive/Cloudstation_Notebook/ATHAD/python/agni_benchmark/athad_column.csv"]
+    linesearch      = 3
+    easy_start      = false
+    grey_start      = false
+    perturb_all     = false
+    broyden         = false
+    benchmark_rt    = false
+
+[physics]
+    chemistry       = false
+    continua        = true
+    rayleigh        = true
+    aerosol         = false
+    cloud           = false             # clear sky (see the header)
+    overlap_method  = "ee"
+    load_all_opacities = false
+    grey_lw         = 1e-4
+    grey_sw         = 1e-5
+    real_gas        = true
+    thermo_funct    = true
+    sensible_heat   = false
+    conduction      = true
+    oceans          = false
+    rainout         = false
+    coldtrap        = false
+    evap_efficiency = 0.05
+    demixing        = false
+    latent_heat     = false
+    convection_crit = "s"
+    convection      = true
+    [physics.deep_heating]
+        Pmid            = 1.0
+        Pwid            = 1.0
+        power_mode      = "off"
+        norm_method     = "pressure"
+        domain          = "clamp"
+        flux_rel        = 0.0
+        flux_abs        = 10.0
+
+[plots]
+    extension       = "png"
+    at_runtime      = false
+    temperature     = true
+    fluxes          = true
+    contribution    = true
+    optical_depth   = true
+    emission        = true
+    albedo          = false
+    mixing_ratios   = false
+    animate         = false
+    height          = false
+    cloud           = false

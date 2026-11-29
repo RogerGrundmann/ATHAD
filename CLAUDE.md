@@ -1147,8 +1147,44 @@ equals the local sigma*T^4 at EVERY level (3430 against 3435 W/m2 at 1.04 bar an
 into the 221 K isothermal top, which still holds ~140 kg/m2 of water above 0.02 bar. **So greyness is not what pins
 the OLR to `t_skin`**: of item 73's three candidates (the 1500 K surface, kappa, the greyness), the greyness is excluded
 FOR THE OUTGOING FLUX THROUGH THE PRESCRIBED PROFILE -- the pin is the profile (an isothermal top at `t_skin` over a
-column too thick to see through). What the prescribed profile itself is worth is benchmark (b), AGNI's own
-radiative-convective equilibrium for the same surface; not yet run.
+column too thick to see through).
+
+### Benchmark (b1): AGNI's OWN dry radiative-convective equilibrium for ATHAD's surface (2026-11-29)
+
+`config_b1.toml` / `run_b1.sh`: surface fixed at 1489.8 K (`solution_type = 1`), Newton solver from ATHAD's column, 60
+levels, clear sky, convection on, NO condensation, ATHAD's composition, 0.71 S0, planetary albedo 0.5. **A configuration
+error caught on the first try**: AGNI multiplies the stellar flux by cos(zenith) itself, so `s0_fact = 0.25` with
+`zenith_angle = 60` gave HALF ATHAD's sunlight (60 against 121 W/m2 at the top); `s0_fact = 0.5` since (also in
+`config_a.toml`, whose long-wave result does not depend on it). That run is kept as `out_b1_halfSW/`; do not quote it.
+
+**The corrected run (`out_b1/`, 1000 Newton steps, 31 min)** ends with the net upward flux **2.15 W/m2 at every level**
+(one level 1.90) -- divergence-free, i.e. radiative-convective equilibrium; AGNI prints "failure (maximum iterations)"
+because its relative criterion is measured against that tiny flux (final value 2.10), and its residual was flat from
+~800 steps on. Against ATHAD's prescribed column at the same pressures:
+
+| p [bar] | ATHAD | AGNI | AGNI - ATHAD |
+|---|---|---|---|
+| 178 | 1407.5 K | 1444.3 K | +37 |
+| 26.1 | 989.2 | 1181.3 | +192 |
+| 9.97 | 814.8 | 1021.8 | +207 |
+| 1.46 | 535.9 | 707.3 | +171 |
+| 0.271 | 360.0 | 487.0 | +127 |
+| 0.064 | 254.4 | 361.6 | +107 |
+| 0.0151 | 221.1 | 276.8 | +56 |
+| 0.0036 | 221.1 | 216.0 | -5 |
+| 2e-4 (lid) | 221.1 | 146.8 | -74 |
+
+- **No isothermal top**: the temperature keeps falling to 147 K at the lid -- the 221 K `t_skin` layer is the
+  prescription's, not the radiation's.
+- **The deep column is radiative, not adiabatic**: AGNI convects only between ~0.27 and ~1.5 bar (a few W/m2); below
+  ~4 bar the column is stable and 100-200 K WARMER than ATHAD's dry adiabat. So invariant 4 ("the column is on its own
+  adiabat") is the prescription's too.
+- **Energy**: OLR **100.4 W/m2** against 98.3 absorbed; the 1490 K surface drives only **2.15 W/m2** through 250 bar
+  of steam (clear sky, non-grey) -- the same order of smallness as item 73's grey 0.13 W/m2, against ATHAD's assumed
+  geothermal 150 W/m2. Item 73's incompatibility survives non-grey radiation: what a 1500 K surface under this column
+  can deliver is a few W/m2, not 150.
+- Not tested: condensation (b2), clouds, and whether ATHAD's 0.5 albedo belongs to a clear-sky column (AGNI's own
+  Rayleigh + surface reflection adds ~11 W/m2 on top of it).
 
 ## `ATM_GROUND_PROBE=1` -- what writes the ground row (2026-11-29), print-only, default 0
 

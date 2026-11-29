@@ -8,7 +8,7 @@ title = "ATHAD column, benchmark (a)"
     tmp_surf        = 1489.8            # ATHAD equator, iteration 500 of run_1000 (make_column.py)
     instellation    = 966.3             # 0.71 S0 = 0.71 x 1361 W/m2 (faint young Sun), at TOA
     albedo_b        = 0.50              # ATHAD's planetary albedo (albedo_cloud)
-    s0_fact         = 0.25              # global mean, as ATHAD's absorbed-SW budget
+    s0_fact         = 0.5               # x cos(zenith 60) = 0.25: the global mean, as ATHAD's absorbed-SW budget (AGNI applies the cosine itself)
     zenith_angle    = 60.0
     surface_material= "greybody"
     albedo_s        = 0.08              # ATHAD's albedo_surface
