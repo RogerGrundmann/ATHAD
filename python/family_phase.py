@@ -49,6 +49,8 @@ ap = argparse.ArgumentParser()
 ap.add_argument("logs", nargs=3)
 ap.add_argument("--iter", type=int, default=500)
 ap.add_argument("-o", default="family_phase.png")
+ap.add_argument("--agni", default="agni_benchmark/agni_b1_profile.csv",
+                help="AGNI's equilibrium column for ATHAD's surface (benchmark b1); '' to leave it out")
 a = ap.parse_args()
 
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
@@ -127,6 +129,19 @@ ax.annotate("pure-steam 1D runaway column\n(dry adiabat from 1500 K, 250 bar,\nt
             fontsize=8.5, color=INK, arrowprops=dict(arrowstyle="-", color=REF, lw=0.8))
 ax.plot([], [], color=REF, lw=1.6, ls=":", label="pure-steam 1D column")
 
+# (3) AGNI's own dry radiative-convective equilibrium for ATHAD's surface (benchmark b1: 1D, non-grey, clear sky,
+#     surface fixed at 1489.8 K, ATHAD's composition well mixed -> water = 0.8 of the pressure)
+import os
+if a.agni and os.path.exists(a.agni):
+    ag = np.loadtxt(a.agni, delimiter=",", comments="#")
+    pg_, Tg_ = ag[:, 0] / 1e5, ag[:, 1]
+    ax.plot(Tg_, pg_, color=REF, lw=0.9, ls=(0, (4, 3)), alpha=0.7)
+    ax.plot(Tg_, 0.8 * pg_, color=REF, lw=1.6, ls=(0, (6, 2, 1, 2, 1, 2)))
+    ax.annotate("AGNI's own equilibrium for ATHAD's surface\n(1D, non-grey, clear sky): warmer deep column,\nno isothermal top; condensation off, so its\ncold top crosses into the ice field",
+                (Tg_[np.argmin(abs(pg_ - 2.0))], 0.8 * 2.0), (880, 1.2e-1), fontsize=8.5, color=INK,
+                arrowprops=dict(arrowstyle="-", color=REF, lw=0.8))
+    ax.plot([], [], color=REF, lw=1.6, ls=(0, (6, 2, 1, 2, 1, 2)), label="AGNI equilibrium (ATHAD surface)")
+
 for (name, col, mk, desc, (Tp, txy)), path in zip(EPOCHS, a.logs):
     c = read_column(path, a.iter)
     T = np.array([r[1] for r in c]); p = np.array([r[2] for r in c]); pw = np.array([r[3] for r in c])
@@ -151,7 +166,7 @@ ax.set_title("The three Hadean epochs on water's phase diagram", loc="left", fon
 fig.text(0.012, 0.012, f"Equatorial column, iteration {a.iter} of each model's default run. Filled marker: the ground; "
          "open marker: the lowest condensing level.\nThe profiles are the models' own and are prescribed on their "
          "default branch -- not a converged climate. Curves: IAPWS saturation and sublimation.\n"
-         "Grey: reference columns computed here, not model output.\n"
+         "Grey: reference columns -- today's Earth and the pure-steam column computed here, AGNI (Nicholls et al. 2025) run here.\n"
          "Times after the Moon-forming impact: literature ranges -- magma ocean ~1-2 Myr (Zahnle et al. 2007) to ~30-500 Myr "
          "with tidal heating (van Dijk et al. 2025) --\nnot set by the models, which all run with the 4.4-billion-year-old faint Sun.",
          fontsize=7.5, color=MUTED)

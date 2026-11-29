@@ -1176,7 +1176,7 @@ because its relative criterion is measured against that tiny flux (final value 2
 
 - **No isothermal top**: the temperature keeps falling to 147 K at the lid -- the 221 K `t_skin` layer is the
   prescription's, not the radiation's.
-- **The deep column is radiative, not adiabatic**: AGNI convects only between ~0.27 and ~1.5 bar (a few W/m2); below
+- **The deep column is radiative, not adiabatic**: AGNI convects only between ~0.2 and ~3 bar (up to 8.8 W/m2); below
   ~4 bar the column is stable and 100-200 K WARMER than ATHAD's dry adiabat. So invariant 4 ("the column is on its own
   adiabat") is the prescription's too.
 - **Energy**: OLR **100.4 W/m2** against 98.3 absorbed; the 1490 K surface drives only **2.15 W/m2** through 250 bar
