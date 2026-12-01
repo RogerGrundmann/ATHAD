@@ -70,7 +70,7 @@ for n, col, mk, lab in ((0, "#0f8a6d", "o", "cloud water"), (1, "#c2410c", "^", 
         a4.plot(v, z, color=col, lw=2, ls=ls, marker=mk, ms=5.5, mfc=mfc, mec=col if mfc == "white" else "white", mew=1 if mfc == "white" else .8, label=f"X3 {lab}, {t}", zorder=5)
 Tb = C["x3b"][0]; i0 = next(a for a in range(40) if Tb[a + 1] < 273.15); z0 = z[i0] + (Tb[i0] - 273.15) / (Tb[i0] - Tb[i0 + 1]) * (z[i0 + 1] - z[i0])
 a4.axhline(z0, color=MUTED, lw=1, ls=":"); a4.annotate(f"0 °C at {z0:.1f} km", (4.6, z0), (0, 4), textcoords="offset points", fontsize=8.5, color=MUTED, ha="right")
-a4.annotate("no cloud at the ground", (XMIN * 1.15, 0.25), fontsize=8.5, color=MUTED)
+a4.annotate("ground row not shown: its 0 is a boundary formula", (XMIN * 1.15, 0.25), fontsize=8.5, color=MUTED)
 a4.set(xscale="log", xlim=(XMIN, 5), ylim=(0, 20.5), xlabel="cloud water or ice [g/kg], log scale (below 0.001 not drawn)", ylabel="height [km]")
 a4.legend(loc="lower left", bbox_to_anchor=(.01, .07), fontsize=8.5, frameon=False)
 PR = {a: column(a, ("PrecipitationRain", "PrecipitationSnow", "PrecipitationGraupel")) for a in ("x3s", "x3b")}; CAP = 259.2   # mm/d = 3e-3 kg/(m2 s)

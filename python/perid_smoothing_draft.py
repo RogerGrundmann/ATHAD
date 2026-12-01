@@ -43,7 +43,7 @@ plt.rcParams.update({"font.size": 10, "axes.edgecolor": MUTED, "xtick.color": MU
 fig, ax = plt.subplots(2, 3, figsize=(16, 12), dpi=120, gridspec_kw=dict(height_ratios=[1.08, 1]))
 T = ("0: today (default)", "1: option B", "2: option C")
 S = ("Smooths neighbouring levels as if every\nlayer held the same amount of air.", "What one layer loses, the next one gains.\nThe ground row takes no part.", "No vertical smoothing.\nThe ground row takes no part.")
-NOTE = ("Vapour: the ground row is put back afterwards,\nbut the air keeps what it took: water is created.\nCloud: the ground row gains cloud and keeps it.",
+NOTE = ("Vapour: the ground row is put back afterwards,\nbut the air keeps what it took: water is created.\nCloud: the pass puts cloud into the ground row.",
         "The total water stays the same, but repeated\npasses still spread vapour and cloud to other\nlevels (bottom row).",
         "Nothing is spread vertically or moves to or from\nthe ground. Open question: does level-to-level\nnoise grow? It has to be tested with the RK4 fix.")
 W = (6.4, 5.6, 4.8, 4.1)                                        # drawn widths of the air layers: the mass they hold (sketch only)
@@ -80,5 +80,5 @@ for n, k in enumerate("0BC"):
 fig.suptitle("DRAFT: three choices for smoothing vapour, cloud and ice in ATHAD_PERID", x=.012, ha="left", fontsize=16)
 fig.text(.012, .012, "All three keep the horizontal smoothing (not drawn); temperature smoothing is not changed. Top: sketch, not to scale; a wider box holds more air. "
          "Bottom: the equator's saved cloud (run G, k = 87, iteration 20) with only the\nvertical pass, repeated: a calculation, NOT a model run. "
-         "Condensation, precipitation, densities() and RK4 are left out, and today RK4 drops what the smoothing in the time loop does. 250 passes = 500 iterations (one pass every second iteration).", fontsize=9, color=MUTED)
-fig.tight_layout(rect=(0, .045, 1, .985)); fig.savefig(out); print("wrote", out)
+         "Condensation, precipitation, densities(), RK4 and bcRadius() (it overwrites the ground row's cloud with an extrapolation) are left out,\nand today RK4 drops what the smoothing in the time loop does. 250 passes = 500 iterations (one pass every second iteration).", fontsize=9, color=MUTED)
+fig.tight_layout(rect=(0, .055, 1, .985)); fig.savefig(out); print("wrote", out)
