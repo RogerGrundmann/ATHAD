@@ -10,7 +10,7 @@ np.seterr(divide="ignore")
 import perid_merid_options_calc as K
 import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
-S = (("now", "today's smoothing", "#c2410c", "-"), ("opt1", "option 1: no vapour pass (test running)", "#8a5cd1", "-"), ("opt2", "option 2: smooth vapour / saturation", "#0f8a6d", "--"), ("opt3", "option 3: higher-order filter, limited", "#257de0", ":"))
+S = (("now", "today's smoothing", "#c2410c", "-"), ("opt1", "option 1: no vapour pass", "#8a5cd1", "-"), ("opt2", "option 2: smooth vapour / saturation", "#0f8a6d", "--"), ("opt3", "option 3: higher-order filter, limited", "#257de0", ":"))
 plt.rcParams.update({"font.size": 10, "axes.edgecolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED, "text.color": INK, "axes.labelcolor": INK})
 lat = 90 - np.arange(181); r = slice(1, 180); L = 5
 fig, ax = plt.subplots(2, 3, figsize=(17.5, 11.4), dpi=110); ax = ax.ravel()
@@ -28,7 +28,7 @@ a.axhline(0, color=MUTED, lw=.8); a.set(xlabel="latitude [°N]", ylabel="change 
 a = ax[3]; z = slice(1, 41)
 for n, t, c, ls in S[1:]: a.plot(lat[z], E[n][z], color=c, lw=2.4, ls=ls, label=t)
 a.axhline(0, color=MUTED, lw=.8); a.set(xlabel="latitude [°N]", ylabel="change of the cloud column [mm]"); a.legend(frameon=False, fontsize=9.3, loc="lower left")
-a.set_title("4  OFFLINE, zoom of 3: the options are close together", loc="left", fontsize=12); a.text(51, -5.2, "The loss next to the pole is mostly\ntoday's smoothing of the CLOUD,\nkept in all three options.", fontsize=9.5, color=INK, va="top")
+a.set_title("4  OFFLINE, zoom of 3: the options are close together", loc="left", fontsize=12); a.text(51, -5.2, "This loss comes from the START STATE (P1,\ncloud already piled up), spread by today's\nCLOUD smoothing. The option 1 model run\n(V1) GAINED cloud instead: +4.6 mm at\n89 degrees (see perid_novmerid_results).", fontsize=9.5, color=INK, va="top")
 a = ax[4]; sg = (-1.) ** np.arange(181); qz = K.Q0 * (1 + .01 * sg); mid, pol = np.arange(20, 161), np.r_[2:9, 172:179]; grp = [(1, mid), (1, pol), (5, mid), (5, pol)]
 for b, (n, t, c, ls) in enumerate(S):
     f = getattr(K, n); v = []
