@@ -45,7 +45,7 @@ T = ("0: today (default)", "1: option B", "2: option C")
 S = ("Smooths neighbouring levels as if every\nlayer held the same amount of air.", "What one layer loses, the next one gains.\nThe ground row takes no part.", "No vertical smoothing.\nThe ground row takes no part.")
 NOTE = ("Vapour: the ground row is put back afterwards,\nbut the air keeps what it took: water is created.\nCloud: the pass puts cloud into the ground row.",
         "The total water stays the same, but repeated\npasses still spread vapour and cloud to other\nlevels (bottom row).",
-        "Nothing is spread vertically or moves to or from\nthe ground. Open question: does level-to-level\nnoise grow? It has to be tested with the RK4 fix.")
+        "The smoothing spreads nothing vertically and\nleaves the ground row alone. Open question: does level-to-level\nnoise grow? It has to be tested with the RK4 fix.")
 W = (6.4, 5.6, 4.8, 4.1)                                        # drawn widths of the air layers: the mass they hold (sketch only)
 for n in range(3):
     a = ax[0, n]; a.set(xlim=(0, 10), ylim=(-2.75, 8.35)); a.axis("off"); a.set_title(T[n], loc="left", fontsize=14, fontweight="bold")
@@ -62,7 +62,7 @@ for n in range(3):
     else:
         a.plot([.4, 7.6], [1.25, 1.25], color=INK, lw=3, zorder=7); a.text(7.75, 1.25, "no exchange", fontsize=9.5, va="center")
         if n == 1: a.text(7.75, 4.6, "equal amounts\nout and in", color=GRN, fontsize=9.5, va="center")
-        else: a.text(7.75, 4.6, "no vertical\nexchange", color=MUTED, fontsize=9.5, va="center")
+        else: a.text(7.75, 4.6, "no vertical\nsmoothing; wind\nand turbulence\nstill mix", color=MUTED, fontsize=9.5, va="center")
     a.text(0, -.45, NOTE[n], fontsize=10.2, va="top")
 xm = 1.08 * cl.max()
 for n, k in enumerate("0BC"):
@@ -78,7 +78,7 @@ for n, k in enumerate("0BC"):
     a.set_title("Calculated: the vertical pass alone, repeated", loc="left", fontsize=11); a.grid(True, color=GRID, lw=.6); a.set_axisbelow(True)
     for s in ("top", "right"): a.spines[s].set_visible(False)
 fig.suptitle("DRAFT: three choices for smoothing vapour, cloud and ice in ATHAD_PERID", x=.012, ha="left", fontsize=16)
-fig.text(.012, .012, "All three keep the horizontal smoothing (not drawn); temperature smoothing is not changed. Top: sketch, not to scale; a wider box holds more air. "
-         "Bottom: the equator's saved cloud (run G, k = 87, iteration 20) with only the\nvertical pass, repeated: a calculation, NOT a model run. "
+fig.text(.012, .012, "The arrows show the smoothing only: wind and turbulence (in RK4) mix water between the layers in all three. All three keep the horizontal smoothing (not drawn);\n temperature smoothing is not changed. Top: sketch, not to scale; a wider box holds more air. "
+         "Bottom: the equator's saved cloud (run G, k = 87, iteration 20) with only the vertical pass, repeated: a calculation, NOT a model run.\n"
          "Condensation, precipitation, densities(), RK4 and bcRadius() (it overwrites the ground row's cloud with an extrapolation) are left out,\nand today RK4 drops what the smoothing in the time loop does. 250 passes = 500 iterations (one pass every second iteration).", fontsize=9, color=MUTED)
 fig.tight_layout(rect=(0, .055, 1, .985)); fig.savefig(out); print("wrote", out)
