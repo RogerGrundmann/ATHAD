@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """PREVIEW: ATHAD_PERID's equator at iteration 200 with the three ground / moist settings on (X3), against saturation, X3 at iteration 50
-and X2 at iteration 200 (ATM_SAT_KEEP_GROUND off: the ground warms); panel 4: X3's cloud water and ice at the start and at iteration 200.
+and X2 at iteration 200 (ATM_SAT_KEEP_GROUND off: the ground warms); panels 4 and 5: X3's cloud water and ice, rain and
+snow, at the start and at iteration 200.
 Made before ATM_SAT_KEEP_COLD, ATM_PRECIP_PROBE and ATM_SNOW_MELT_ICON became defaults. Input: the zonal slices (k = 87) in ../../ATHAD_PERID/python/
 keepground_2026-11-30/X3/out and moist200_2026-11-30/X2/out. Not a converged climate.
 
@@ -42,7 +43,7 @@ for i in (0, 1, 2, 4, 5, 8, 11, 14, 15, 16, 17, 18, 20, 24):
 
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
 plt.rcParams.update({"font.size": 9.5, "axes.edgecolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED, "text.color": INK, "axes.labelcolor": INK})
-fig, ((a1, a2), (a3, a4)) = plt.subplots(2, 2, figsize=(13, 11.6), dpi=140)
+fig, ((a1, a2, a3), (a4, a5, a6)) = plt.subplots(2, 3, figsize=(17.5, 11), dpi=130)
 Ts = np.linspace(200, 370, 400); a1.plot(Ts, [g.psat(t) for t in Ts], color=INK, lw=1.3, label="saturation")
 a2.axvline(1.0, color=INK, lw=1.3)
 for a, col, mk, lab in ARMS:
@@ -72,14 +73,29 @@ a4.axhline(z0, color=MUTED, lw=1, ls=":"); a4.annotate(f"0 °C at {z0:.1f} km", 
 a4.annotate("no cloud at the ground", (XMIN * 1.15, 0.25), fontsize=8.5, color=MUTED)
 a4.set(xscale="log", xlim=(XMIN, 5), ylim=(0, 20.5), xlabel="cloud water or ice [g/kg], log scale (below 0.001 not drawn)", ylabel="height [km]")
 a4.legend(loc="lower left", bbox_to_anchor=(.01, .07), fontsize=8.5, frameon=False)
-for ax, t in ((a4, "Cloud water and ice in X3: start against iteration 200"), (a1, "Water against temperature"), (a2, "Distance from saturation, up to 18 km"), (a3, "Water against pressure: the dry top")):
+PR = {a: column(a, ("PrecipitationRain", "PrecipitationSnow", "PrecipitationGraupel")) for a in ("x3s", "x3b")}; CAP = 259.2   # mm/d = 3e-3 kg/(m2 s)
+print("\npanel 5, X3: i, km, rain start / it 200, snow start / it 200 [mm/d]; graupel max", max(PR[a][2].max() for a in PR))
+for i in range(0, 21): print(f"{i:2d} {z[i]:6.1f}  " + "  ".join(f"{PR[a][n][i]:9.4f}" for n in (0, 1) for a in ("x3s", "x3b")))
+for n, col, mk, lab in ((0, "#0f8a6d", "o", "rain"), (1, "#c2410c", "^", "snow")):
+    for a, ls, mfc, t in (("x3s", "--", "white", "start (iteration 0)"), ("x3b", "-", col, "iteration 200")):
+        v = np.where(z < 21, PR[a][n], np.nan)
+        a5.plot(v, z, color=col, lw=2, ls=ls, marker=mk, ms=5.5, mfc=mfc, mec=col if mfc == "white" else "white", mew=1 if mfc == "white" else .8, label=f"X3 {lab}, {t}", zorder=5)
+a5.axvline(CAP, color=INK, lw=1.3, ls="-.", zorder=2); a5.annotate("the model's cap,\n259.2 mm/d each", (CAP, 19.9), (-5, 0), textcoords="offset points", fontsize=8.5, color=INK, ha="right", va="top")
+a5.axhline(z0, color=MUTED, lw=1, ls=":"); a5.annotate(f"0 °C at {z0:.1f} km", (5, z0), (14, 4), textcoords="offset points", fontsize=8.5, color=MUTED)
+a5.set(xlim=(-8, 290), ylim=(0, 20.5), xlabel="rain or snow flux [mm/d]", ylabel="height [km]")
+a5.legend(loc="lower left", bbox_to_anchor=(.1, .04), fontsize=8.5, frameon=False)
+a6.axis("off")
+for ax, t in ((a5, "Rain and snow in X3: start against iteration 200"), (a4, "Cloud water and ice in X3: start against iteration 200"), (a1, "Water against temperature"), (a2, "Distance from saturation, up to 18 km"), (a3, "Water against pressure: the dry top")):
     ax.set_title(t, loc="left", fontsize=10.5); ax.grid(True, color=GRID, lw=.6); ax.set_axisbelow(True)
     for s in ("top", "right"): ax.spines[s].set_visible(False)
 h, l = a1.get_legend_handles_labels(); h3, l3 = a3.get_legend_handles_labels()
-fig.legend(h + h3, l + l3, loc="lower center", ncol=3, frameon=False, fontsize=8.8, bbox_to_anchor=(.5, .062))
+a6.legend(h + h3, l + l3, loc="upper left", frameon=False, fontsize=9, title="Panels 1-3", title_fontsize=9.5, bbox_to_anchor=(0, 1))
+a6.text(.01, .47, "Panels 4-5: green = liquid, orange = frozen,\nopen markers and dashes = start, filled = iteration 200.\n\n"
+        "Reading panel 5: these fluxes are limited by the cap, so they\nare not a computed rainfall or snowfall. No graupel.\n\n"
+        "At iteration 200 the 64.8 and 194.4 mm/d at 10.4 and\n11.7 km are exactly 1/4 and 3/4 of the cap: the\nsmoothing after the ice scheme spreads the steps.", transform=a6.transAxes, va="top", fontsize=9, color=INK)
 fig.suptitle("PREVIEW: ATHAD_PERID, equator, iteration 200 with all three ground and moist settings on (X3)", x=.012, ha="left", fontsize=13)
 fig.text(.012, .012, "New cold start, both rate fixes, prescribed temperature, coupled ground; zonal slice k = 87; markers: model levels. X3 = ATM_MOIST_CLOUDY, ATM_C_DAMP_GROUND and ATM_SAT_KEEP_GROUND on; X2 = the first two.\n"
-         "200 iterations are ~6 s of model time on a profile close to its start: not a converged climate. X3 is steady to ~12 km and still rises slowly at ~13-18 km (cause not found). Both are too dry at the top: the cold\n"
+         "200 iterations are ~2 min of horizontal transport (~6 s with the unit L_atm/u_0) on a profile close to its start: not a converged climate. X3 is steady to ~12 km and still rises slowly at ~13-18 km (cause not found). Both are too dry at the top: the cold\n"
          "fade in SaturationAdjustment removes water there. Water is written in steps of 1e-8 kg/kg, so 2e-8 is rough. The borders are computed offline.\n"
          "OLD SETTINGS: made before ATM_SAT_KEEP_COLD (the cold-fade fix), ATM_PRECIP_PROBE and ATM_SNOW_MELT_ICON became defaults. Saturation is over ice below 0 °C. 1 = saturated does not by itself mean cloud: see panel 4.", fontsize=7.8, color=MUTED)
-fig.tight_layout(rect=(0, .115, 1, 1)); fig.savefig(out); print("wrote", out)
+fig.tight_layout(rect=(0, .075, 1, 1)); fig.savefig(out); print("wrote", out)
