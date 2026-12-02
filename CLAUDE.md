@@ -1085,6 +1085,25 @@ Every panorama write (`paraview_panorama_vts_flag`, `panorama_print`) now also w
 repo-default config with every writer at 2, HEAD against the change: 15 / 15 existing output files identical in
 ATHAD, ATHAD_COND and ATHAD_PERID, both new files open and contour in VTK.
 
+## Ported from ATHAD_PERID 2026-12-02 (via ATHAD_COND 3e7ae19): `ATM_SAT_KEEP_COLD` and the water probes, ALL DEFAULT 0 HERE
+
+The user's instruction ("port ATM_SAT_KEEP_COLD and the probes to ATHAD"). Nothing changes by default: the byte check below.
+
+- **`ATM_SAT_KEEP_COLD=1`** (`SaturationAdjustment.h`; default 1 in ATHAD_PERID and ATHAD_COND, **0 here**): no cold fade
+  (alpha(T) = 1/(1 + exp(-(T - t_00)/5 K)), 0.047 at 221 K, on c, cloud and ice) and no cloud = ice = 0 below t_00 in adjustSaturation;
+  both deleted water with no counterpart. **Why off here:** this tree's whole condensing layer sits at ~221 K (t_skin), below
+  t_00 = 236.15 K, so both deletions act on all of it; flipping it changes the deck and is not measured. `alpha_entry` is untouched.
+- **Print-only probes, default 0:** `ATM_CLOUD_PROBE` (+ `_I`, `_J`, `_K`), `ATM_RATE_PROBE` (+ `_I`, `_J`), `ATM_MOIST_BUDGET` (PERID's
+  moistSmooth copy not ported; with `ATM_DAMP_MOIST=0` the three smoothing lines are skipped), `ATM_RK_CLIP_DIAG`, `ATM_WATER_PROBE`; the
+  `[precip cap]` line (rain cut off at P_max_flux) prints every ice-scheme call. **Both probes cover 8 levels from `_I`, and switch
+  themselves off if that window passes the top: at im = 41 use `_I` <= 32 (cloud) and <= 31 (rate)**; the condensing layer is levels 37-40.
+- **Came with the rate probe, default 0 here, not measured:** `ATM_MELT_LIMIT`, `ATM_SNOW_MELT_ICON` (the probe is woven into their code),
+  and `ATM_PRECIP_DIMENSIONAL` keeps its default 0. `ThreeCatIceScheme.h` is ATHAD_COND's file with these three defaults set to 0
+  (the two trees' copies were byte-identical before the port).
+
+**Byte check** (python/port_2026-12-02, 2 it from scratch, 4 threads, every writer at 2, against a2541c1): new binary unset 16 / 16
+output files identical; every probe on (`_I` 32 / 31) 16 / 16; `ATM_SAT_KEEP_COLD=1` 2 / 16 (control). No NaN, no compiler warning added.
+
 ## `ATM_SFC_DIAG=<n>` -- surface energy balance terms (2026-11-27, from ATHAD_PERID 5a209c0), print-only, default 0 = off
 
 `MultiLayerRadiation.h`. Every n-th call of the radiation, one `[sfc]` line per row at k = 0 for 90 N, 60 N,

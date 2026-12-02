@@ -106,6 +106,21 @@ private:
     static inline long long g_sat_reached = 0, g_sat_rejected = 0;
     static inline const bool sat_superheat_guard = [](){
         const char* e = getenv("ATM_SAT_SUPERHEAT"); return e ? (atoi(e) != 0) : true; }();
+
+    // ATM_SAT_KEEP_COLD=1 (DEFAULT 0 IN ATHAD; ported 2026-12-02 from ATHAD_PERID 8c45369, where it and in ATHAD_COND it is default 1;
+    // register rows PERID-DRY-TOP, HAD-RK-BASE) -- this routine no longer DELETES water in cold air. With 0 it does so twice, with
+    // no counterpart anywhere:
+    //   clampAndFade       c, cloud and ice are multiplied by alpha(T) = 1/(1 + exp(-(T - t_00)/5 K)), 0.047 at 221 K.
+    //                      It is not needed as a limit: the supersaturation removal just above it already cuts c to
+    //                      q_sat in every cell that can condense, and puts the excess into cloud / ice with its heat.
+    //   adjustSaturation   cloud = ice = 0 where the loop's T < t_00. Ice belongs there. Liquid does not, but
+    //                      freezing it is the ice scheme's job: S_c_frz in ThreeCatIceScheme (T < 236.15 K = t_00) moves
+    //                      it to ice and RK4 adds the heat of fusion. Freezing it here too would count it twice.
+    // alpha_entry (the gain on the Newton write-back, ATM_SAT_NO_ALPHA) is NOT touched: it limits a step, it deletes nothing.
+    // DEFAULT OFF HERE because ATHAD's whole condensing layer sits at ~221 K (t_skin), below t_00 = 236.15 K, so both deletions act
+    // on all of it: flipping it changes the deck, and that is not measured in this tree.
+    static inline const bool keep_cold = [](){
+        const char* e = getenv("ATM_SAT_KEEP_COLD"); return e && atoi(e) != 0; }();
     // The two traced levels default to this fork's condensation band and are settable, so the
     // same file serves ATHAD_COND, whose interesting levels are elsewhere (its column condenses
     // from the sea up, not only at the top).
@@ -456,7 +471,7 @@ private:
                             t_row[k]     = (T_original + alpha_entry * (T - T_original)) * inv_t_0;
                         }
  
-                        if (T < m.t_00) {
+                        if (!keep_cold && T < m.t_00) {                 // ATM_SAT_KEEP_COLD
                             cloud_row[k] = 0.0;
                             ice_row[k]   = 0.0;
                         }
@@ -689,11 +704,14 @@ private:
                     if (cloud_row[k] > cloud_cap) cloud_row[k] = cloud_cap;
                     if (ice_row[k]   > cloud_cap) ice_row[k]   = cloud_cap;
 
-                    // Existing cold fade: smoothly dry moisture toward 0 below t_00.
-                    const double alpha = 1.0 / (1.0 + std::exp(-(T_dim - m.t_00) / fade_K));
-                    c_row[k]     *= alpha;
-                    cloud_row[k] *= alpha;
-                    ice_row[k]   *= alpha;
+                    // Existing cold fade: smoothly dry moisture toward 0 below t_00. It DELETES that water;
+                    // ATM_SAT_KEEP_COLD=1 leaves it out (see the note at keep_cold).
+                    if (!keep_cold) {
+                        const double alpha = 1.0 / (1.0 + std::exp(-(T_dim - m.t_00) / fade_K));
+                        c_row[k]     *= alpha;
+                        cloud_row[k] *= alpha;
+                        ice_row[k]   *= alpha;
+                    }
                 }
             }
         }
