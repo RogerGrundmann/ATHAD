@@ -1104,6 +1104,27 @@ The user's instruction ("port ATM_SAT_KEEP_COLD and the probes to ATHAD"). Nothi
 **Byte check** (python/port_2026-12-02, 2 it from scratch, 4 threads, every writer at 2, against a2541c1): new binary unset 16 / 16
 output files identical; every probe on (`_I` 32 / 31) 16 / 16; `ATM_SAT_KEEP_COLD=1` 2 / 16 (control). No NaN, no compiler warning added.
 
+## `ATM_SAT_CLAMP_PHASE` -- clampAndFade tests against the Newton loop's curve (ported from ATHAD_COND c9b4756, 2026-12-03), DEFAULT 0
+
+The user's instruction ("port it to both, run the ATHAD probe"). In ATHAD_COND's run S4 two levels sat at ~0.4 of saturation holding
+24 / 21 g/kg of condensate: SaturationAdjustment's Newton loop targets the condensate-weighted curve (LIQUID in a cell holding only
+cloud water) and evaporated to liquid saturation; `clampAndFade` then tested against `saturationPressureAuto` (the ICE curve below
+273.16 K), condensed the excess back into cloud water (T >= t_00) and `densities()` reset T -- a fixed point (ATHAD_COND CLAUDE.md,
+same heading). ATHAD has the same two steps. With `ATM_SAT_CLAMP_PHASE=1` the clamp uses the loop's target: the curves weighted by
+the cloud water and ice the cell holds, and in a cell without condensate liquid for T >= t_00, ice below. Where the excess goes is
+unchanged (`SaturationAdjustment.h`, `clamp_phase`).
+
+**Byte check** (python/clamp_2026-12-03, 2 it from scratch, 4 threads, every writer at 2, against `952cf9d`): unset 16 / 16
+identical; S4's knobs + the switch 2 / 16, and 13 / 16 differ from S4's knobs alone. No NaN.
+
+**Does ATHAD show it?** Scan of the zonal slices (k = 87) for 236 K <= T < 273.16 K, condensate >= 1 g/kg, `HumidityRel` (over ice
+there) < 90 %: default `run_1000` at it 500 none (its top is held supersaturated by the prescribed profile); **S4 yes from iteration
+150 on** -- 22 cells at it 150, 44-50 at levels 34-35 from it 200 to 500, cloud water only, RH(ice) 63-86 %, 2-50 g/kg. The same
+pattern as ATHAD_COND; the mechanism is inferred from the code and the pattern, NOT traced here.
+**The 40-iteration probe is inconclusive** (PA / PB = S4's settings without / with the switch, cloud probe levels 32-39, 12 threads
+each): at iteration 40 neither arm has the signature yet (8 band cells, none below 90 %), and the switch moves the printed values in
+the 4th digit (OLR 414.97 / 415.03 W/m2, level 35 vapour 569.42 / 569.54 g/kg). Testing it needs >= 200 iterations. Not run.
+
 ## Ported from ATHAD_PERID 2026-12-03: `ATM_RK_MOIST_BASE`, `ATM_MOIST_SMOOTH`, `ATM_C/CLOUD/ICE_NO_MERID`, ALL DEFAULT 0 -- and what step 4's settings do here
 
 The user's instruction ("the same ports as COND", after COND's water curve deviated from the ice curve in `family_phase.png`). Ports of
