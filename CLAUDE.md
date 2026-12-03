@@ -1104,6 +1104,52 @@ The user's instruction ("port ATM_SAT_KEEP_COLD and the probes to ATHAD"). Nothi
 **Byte check** (python/port_2026-12-02, 2 it from scratch, 4 threads, every writer at 2, against a2541c1): new binary unset 16 / 16
 output files identical; every probe on (`_I` 32 / 31) 16 / 16; `ATM_SAT_KEEP_COLD=1` 2 / 16 (control). No NaN, no compiler warning added.
 
+## Ported from ATHAD_PERID 2026-12-03: `ATM_RK_MOIST_BASE`, `ATM_MOIST_SMOOTH`, `ATM_C/CLOUD/ICE_NO_MERID`, ALL DEFAULT 0 -- and what step 4's settings do here
+
+The user's instruction ("the same ports as COND", after COND's water curve deviated from the ice curve in `family_phase.png`). Ports of
+ATHAD_PERID 80d6fb7, 998025d, 965a2f6, 965ab8e, a41a5f5 (smoothing) and 60bb517 (RK4 base), register row HAD-RK-BASE. Three
+adaptations: the helper is `dampMoistField` (ATHAD already has `dampMoist()`, the `ATM_DAMP_MOIST` switch, and the new modes sit
+inside it); mode 0 smooths `c` with the plain call (ATHAD has no `ATM_C_DAMP_GROUND`); step (1) of the RK4 fix reads
+`ATM_PROGNOSTIC_T` as `densities()` does (no accessor here). **Byte check** (python/port_2026-12-03, 2 it from scratch, 4 threads,
+every writer at 2, against `45b0d98`): unset 16 / 16, S4's knobs 2 / 16; same 42 compiler warnings; `make test` passes.
+
+**Run S4 = ATHAD_PERID step 4's settings** (`ATM_SAT_PHASE_AVAIL=1 ATM_RK_MOIST_BASE=1 ATM_MOIST_SMOOTH=2 ATM_C_NO_MERID=1
+ATM_CLOUD_NO_MERID=1 ATM_ICE_NO_MERID=1 ATM_SFC_COUPLE=1 ATM_SFC_ACCEL=1`), python/s4_2026-12-03, 500 it from scratch, 24 threads,
+3089 s, no NaN. Equator, iteration 500, against `run_1000` (default, 11-27) at 500:
+
+| | default | S4 |
+|---|---|---|
+| levels 36-38 (244-266 km), vapour | 666-681 g/kg, 107-430x ice saturation | **0** |
+| level 35 (234.5 km) | 300.0 K, 724 g/kg, 2.3x liquid saturation | 286.2 K, 97 g/kg, 1.11x, 43 g/kg cloud |
+| OLR | 135.51 W/m2 | **404.55**, still rising (340 at it 180) |
+| photosphere; skin emission | 277.0 km at 221.10 K; 100 % | 228.2 km at 377.16 K; 0 % |
+| water against frozen weights | +0.0005 % | **-0.0458 %**, levelling off (per 40 it 0.0015 -> 0.0001 %) |
+| max cloud water | 43.6 g/kg | 49.9999 g/kg = `cloud_cap` |
+
+**The dry top is NOT a cold trap; it is SaturationAdjustment deleting water, made permanent by the RK4 fix.** Attributed with
+`ATM_MOIST_BUDGET=1` (40 it, same settings, run MB) and confirmed by the A/B with `ATM_SAT_KEEP_COLD=1` (run MK); sums over the
+4 printed moist calls, % of the reference water (`sumbudget.py`):
+
+| part | MB (S4's settings) | MK (+ `ATM_SAT_KEEP_COLD=1`) |
+|---|---|---|
+| SaturationAdjustment | **-0.0040** (vapour -0.0034) | **-0.00007** |
+| ice scheme (precipitation evaporated) | +0.0008 | +0.0015 |
+| `cloud_cap` clip | -0.0005 | -0.0013 |
+| RK4 between moist blocks | ~0 | ~0 |
+| water against frozen weights at it 40 | **-0.0249 %** | **+0.0042 %** |
+| levels 36-38 at it 40 | vapour 0 | 644-703 g/kg, 37-549x ice saturation |
+
+ATHAD's top is at 221-224 K, below `t_00` = 236.15 K, where `ATM_SAT_KEEP_COLD=0` (this tree's default) fades c, cloud and ice by
+alpha(T) (0.047 at 221 K) and deletes cloud and ice. On the default branch RK4 restarts from the copy saved before the moist block,
+so the deletion is undone every step; with `ATM_RK_MOIST_BASE=1` it stays. The precipitation cut at `P_max_flux` -- which the
+`[precip cap]` line shows enormous at the start (up to 1e14 mm/d of snow at call 3, decaying) -- does not appear as a loss in this
+budget, and its numbers cannot be turned into a mass (HAD-S-RATES, HAD-PRECIP-NORM).
+
+So: on ATHAD, step 4's settings without `ATM_SAT_KEEP_COLD=1` are a deletion, and with it the top returns to item 84's
+supersaturation (549x over ice at level 37), as the prescribed profile predicts (HAD-SUPERSAT, blocked on HAD-PROG-T). The OLR of
+S4 belongs to a top that has been emptied; it is not a result. `family_phase.png` keeps ATHAD's default column. Not run: S4 + 
+`ATM_SAT_KEEP_COLD=1` for 500 it.
+
 ## `ATM_SFC_DIAG=<n>` -- surface energy balance terms (2026-11-27, from ATHAD_PERID 5a209c0), print-only, default 0 = off
 
 `MultiLayerRadiation.h`. Every n-th call of the radiation, one `[sfc]` line per row at k = 0 for 90 N, 60 N,

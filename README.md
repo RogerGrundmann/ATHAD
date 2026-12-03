@@ -14,9 +14,64 @@
 | [ATHAD_COND](https://github.com/RogerGrundmann/ATHAD_COND) | after the steam rained out | CO₂-dominated, 27–100 bar | liquid sea at 230–250 °C |
 | [ATHAD_PERID](https://github.com/RogerGrundmann/ATHAD_PERID) | after a peridotitic magma ocean solidified | CO₂-dominated, 5–20 bar | ocean at 20–150 °C |
 
-<p align="center"><img src="https://raw.githubusercontent.com/RogerGrundmann/ATHAD/ATHAD/doc/family_phase.png?v=20261129f" width="720" alt="The three Hadean epochs on water's phase diagram"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/RogerGrundmann/ATHAD/ATHAD/doc/family_phase.png?v=20261203b" width="720" alt="The three Hadean epochs on water's phase diagram"></p>
 
-<p align="center"><sub>The three epochs on water's phase diagram: the equatorial column of each model (solid: water-vapour partial pressure; dashed: total pressure) against the IAPWS saturation and sublimation curves. Filled marker: the ground; open marker: the lowest condensing level. Iteration 500 of each model's default 1000-iteration run of 2026-11-27, whose profile is prescribed on the default branch -- not a converged climate. Grey, for comparison and computed here rather than by the models: today's Earth (US Standard Atmosphere) a pure-steam 1D runaway column (dry adiabat from 1500 K and 250 bar, then the saturation curve), and the 1D radiative-convective equilibrium the AGNI model (Nicholls et al. 2025) finds for ATHAD's surface and composition -- non-grey, clear sky, condensation switched off -- whose deep column is warmer than ATHAD's prescribed adiabat and which has no isothermal top. Times after the Moon-forming impact are literature ranges -- the magma ocean lasts ~1-2 million years in Zahnle et al. (2007) and ~30-500 million years once tidal heating is fed back (van Dijk et al. 2025) -- not set by the models, which all run with the 4.4-billion-year-old faint Sun. Drawn with <code>python/family_phase.py</code> in <a href="https://github.com/RogerGrundmann/ATHAD">ATHAD</a>.</sub></p>
+<p align="center"><sub>The three epochs on water's phase diagram: the equatorial column of each model (solid: water-vapour partial pressure; dashed: total pressure) against the IAPWS saturation and sublimation curves. Filled marker: the ground; open marker: the lowest condensing level above it. ATHAD: iteration 500 of its default 1000-iteration run of 2026-11-27. ATHAD_COND: iteration 500 of its run S4 of 2026-12-03, and ATHAD_PERID: iteration 1000 of its run T5 of 2026-12-02 -- both not on their default settings but on ATHAD_PERID's step-4 moist-physics settings (RK4 starting from what the moist step made, no vertical and no meridional smoothing of the water; T5 also with <code>ATM_RATE_SCALE=1</code>). Only ATHAD has an open marker: the two seas' ground rows are condensing themselves. The profiles are prescribed -- not a converged climate. Grey, for comparison and computed here rather than by the models: today's Earth (US Standard Atmosphere) a pure-steam 1D runaway column (dry adiabat from 1500 K and 250 bar, then the saturation curve), and the 1D radiative-convective equilibrium the AGNI model (Nicholls et al. 2025) finds for ATHAD's surface and composition -- non-grey, clear sky, condensation switched off -- whose deep column is warmer than ATHAD's prescribed adiabat and which has no isothermal top. Times after the Moon-forming impact are literature ranges -- the magma ocean lasts ~1-2 million years in Zahnle et al. (2007) and ~30-500 million years once tidal heating is fed back (van Dijk et al. 2025) -- not set by the models, which all run with the 4.4-billion-year-old faint Sun. Drawn with <code>python/family_phase.py</code> in <a href="https://github.com/RogerGrundmann/ATHAD">ATHAD</a>.</sub></p>
+
+**Why ATHAD's curve looks so different from its siblings'.** Read off the same equatorial columns as the figure
+(ATHAD at iteration 500 of `run_1000`, ATHAD_COND at iteration 500 of `run_1000` as well -- its default run, not the S4
+column in the figure -- where a number is quoted; the run logs print each level's phase).
+
+*Where the column starts.* A sea in equilibrium with its air holds the vapour at the saturation pressure of its own
+temperature, so ATHAD_COND and ATHAD_PERID start exactly on the liquid saturation curve. ATHAD's ground is a 1490 K magma
+ocean, 2.3 times water's critical temperature of 647 K: there is no liquid phase and no saturation curve there, and the
+column starts deep in the "above the critical temperature" field.
+
+| | ground T | total p | water partial p | ground |
+|---|---|---|---|---|
+| ATHAD | 1490 K | 250 bar | ~200 bar (80 % of the molecules) | magma ocean |
+| ATHAD_COND | 513 K | 60 bar | ~32 bar | 240 °C sea |
+| ATHAD_PERID | 358 K | 12.5 bar | ~0.6 bar | 85 °C sea |
+
+*How it climbs.* Nothing can condense in ATHAD below ~177 km: levels 0-29 are supercritical (down to 692 K), levels 30-34
+superheated -- the vapour below its saturation pressure (625 K to 358 K, 179-225 km). The water fraction stays at 0.672 and
+the column follows the dry adiabat, p ∝ T^5.3 (R/cp ≈ 0.19). The siblings follow a moist adiabat: as a saturated parcel
+cools the excess condenses, so the partial pressure tracks the saturation curve by construction. The saturation curve falls
+more steeply with temperature than a dry adiabat (slopes in ln p of ~7.8/T against 5.3/T at 500 K), so ATHAD's curve
+approaches it from below as it cools -- at 625 K it is at 2.9 bar total against a saturation pressure of ~170 bar -- and first
+meets it at level 35 (234.5 km, 300 K, 0.13 bar), the open marker. The siblings spend their whole column in the saturated
+regime; ATHAD spends 230 km above or beside it and touches it only in its last ~60 km.
+
+*Why it sits so far up and to the right.* 250 bar of 80 % water against 60 and 12.5 bar is 6 and 300 times the water vapour
+pressure at the ground, and the curve has to span 1490 K to 221 K, where the siblings span 513 K and 358 K to 221 K. That is
+also why the pure-steam column and AGNI's equilibrium run alongside it: they share its surface.
+
+*The top, where ATHAD is wrong rather than just different.* All three trees end in the prescribed isothermal top at
+`t_skin` ≈ 221 K, the vertical segment at the left of each curve. ATHAD's vapour fraction stays at 0.68 up there, so its
+partial pressure lies far above the ice saturation curve:
+
+| level | height | T | water partial p / ice saturation |
+|---|---|---|---|
+| 36 | 244 km | 241 K | 134 |
+| 37 | 254 km | 221 K | 430 |
+| 38 | 266 km | 221 K | 107 |
+| 40 | 293 km | 221 K | 5.6 |
+
+This is the supersaturation of README item 84 (CLAUDE.md, register row HAD-SUPERSAT): condensation heats these cells by
+~60 K every iteration, `densities()` puts `t` back on the prescribed profile `max(t_skin, adiabat)` and throws that heat away,
+and the cells are cold and supersaturated again at the next step. In the free-running column (`ATM_PROGNOSTIC_T=1`) the same
+levels are 68 K warmer and at 92-112 % relative humidity. ATHAD_PERID's T5 column dries out at that temperature (vapour near
+zero at 222 K, a cold trap); ATHAD_COND's default run is supersaturated at its top as well, 1.1-2.9 times over ice at 221-259 K; on ATHAD_PERID's
+step-4 settings (run S4, the column in the figure) four of its six cold levels sit on their curve (liquid 1.003-1.004 at
+277-292 K, ice 1.020 and 0.979 at 227 and 221 K), but two at 260 and 244 K fall to ~0.4 of saturation while holding 21-24 g/kg
+of cloud and ice -- not yet understood. The same settings on ATHAD empty its top (levels 36-38 hold no vapour), but that is
+SaturationAdjustment's cold fade deleting the water, made permanent by the RK4 fix -- with `ATM_SAT_KEEP_COLD=1` the top keeps
+its water and is 37-549 times supersaturated over ice again (CLAUDE.md, the 2026-12-03 port) -- so ATHAD's curve stays the default run's.
+
+In short: physically, ATHAD's water meets liquid only 235 km up, because the ground is a 1500 K magma ocean and the column a
+dry adiabat of supercritical, then superheated steam, while the siblings stand on a sea and start on, and climb along, the
+saturation curve. As an artefact, the part of ATHAD's curve above the ice line at 221 K is the prescribed temperature profile
+discarding the latent heat, not the atmosphere.
 
 **Sister family:** the same ATOM numerics run the giant planets -- [ATJUP](https://github.com/RogerGrundmann/ATJUP), [ATSAT](https://github.com/RogerGrundmann/ATSAT), [ATURAN](https://github.com/RogerGrundmann/ATURAN), [ATNEPT](https://github.com/RogerGrundmann/ATNEPT).
 
