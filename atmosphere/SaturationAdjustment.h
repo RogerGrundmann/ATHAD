@@ -122,7 +122,7 @@ private:
     static inline const bool keep_cold = [](){
         const char* e = getenv("ATM_SAT_KEEP_COLD"); return e && atoi(e) != 0; }();
 
-    // ATM_SAT_CLAMP_PHASE (DEFAULT 0 = the old behaviour; ported 2026-12-03 from ATHAD_COND c9b4756) -- clampAndFade's
+    // ATM_SAT_CLAMP_PHASE (DEFAULT 1 since 2026-12-03, the user's instruction; =0 restores the old behaviour; ported 2026-12-03 from ATHAD_COND c9b4756) -- clampAndFade's
     // supersaturation removal tests c against saturationPressureAuto, i.e. the ICE curve below the triple point, but puts the
     // excess into CLOUD WATER wherever T >= t_00; adjustSaturation's Newton loop, called just before, targets the curve of the
     // condensate the cell holds ((q_c*q_liq + q_i*q_ice)/(q_c + q_i)), i.e. LIQUID in a cell with cloud water only. Between 236
@@ -131,7 +131,7 @@ private:
     // liquid saturation holding 24 g/kg of cloud. With 1 the clamp uses the loop's target: the condensate-weighted curve where
     // the cell holds condensate, and otherwise the curve of the phase the excess goes into (liquid for T >= t_00, ice below). Where the excess goes is unchanged.
     static inline const bool clamp_phase = [](){
-        const char* e = getenv("ATM_SAT_CLAMP_PHASE"); return e && atoi(e) != 0; }();
+        const char* e = getenv("ATM_SAT_CLAMP_PHASE"); return !e || atoi(e) != 0; }();
     // The two traced levels default to this fork's condensation band and are settable, so the
     // same file serves ATHAD_COND, whose interesting levels are elsewhere (its column condenses
     // from the sea up, not only at the top).

@@ -1104,7 +1104,12 @@ The user's instruction ("port ATM_SAT_KEEP_COLD and the probes to ATHAD"). Nothi
 **Byte check** (python/port_2026-12-02, 2 it from scratch, 4 threads, every writer at 2, against a2541c1): new binary unset 16 / 16
 output files identical; every probe on (`_I` 32 / 31) 16 / 16; `ATM_SAT_KEEP_COLD=1` 2 / 16 (control). No NaN, no compiler warning added.
 
-## `ATM_SAT_CLAMP_PHASE` -- clampAndFade tests against the Newton loop's curve (ported from ATHAD_COND c9b4756, 2026-12-03), DEFAULT 0
+## `ATM_SAT_CLAMP_PHASE` -- clampAndFade tests against the Newton loop's curve (ported from ATHAD_COND c9b4756, 2026-12-03), DEFAULT 1 since 2026-12-03 (=0 restores)
+
+**DEFAULT 1 SINCE 2026-12-03** (the user's instruction, "turn it on by default"); `ATM_SAT_CLAMP_PHASE=0` restores the old behaviour.
+**Every number in this file from before it belongs to the old branch.** Byte check (python/clampdef_2026-12-03, 2 it from scratch,
+4 threads, every writer at 2, against the binary of the previous HEAD): `=0` 16 / 16 output files identical; the new default 2 / 16
+identical. No NaN.
 
 The user's instruction ("port it to both, run the ATHAD probe"). In ATHAD_COND's run S4 two levels sat at ~0.4 of saturation holding
 24 / 21 g/kg of condensate: SaturationAdjustment's Newton loop targets the condensate-weighted curve (LIQUID in a cell holding only
@@ -1135,7 +1140,7 @@ iteration pair"). QA reproduces S4's slices to the cell count; the switch remove
 So the mechanism is ATHAD's too, and the switch repairs it here as in ATHAD_COND. It is not a small change to this run: at it 200
 the OLR is 341.34 W/m2 without and 355.68 with (+4.2 %), photosphere 230.4 km / 366.7 K against 229.9 km / 368.6 K; the water
 against frozen weights is -0.0423 % in both. (Both arms are on S4's settings, i.e. with the cold-fade deletion that empties this
-tree's top -- section below; neither OLR is a result.) Default stays 0.
+tree's top -- section below; neither OLR is a result.)
 
 ## Ported from ATHAD_PERID 2026-12-03: `ATM_RK_MOIST_BASE`, `ATM_MOIST_SMOOTH`, `ATM_C/CLOUD/ICE_NO_MERID`, ALL DEFAULT 0 -- and what step 4's settings do here
 
