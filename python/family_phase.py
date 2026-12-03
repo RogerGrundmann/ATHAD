@@ -55,6 +55,8 @@ ap.add_argument("-o", default="family_phase.png")
 ap.add_argument("--note", default=None, help="caption text for the source of the columns")
 ap.add_argument("--agni", default="agni_benchmark/agni_b1_profile.csv",
                 help="AGNI's equilibrium column for ATHAD's surface (benchmark b1); '' to leave it out")
+ap.add_argument("--km", default="50,100,150,200,250;10,20,30;5,10,15",
+                help="heights [km] marked on each model's curve, ';' between ATHAD, ATHAD_COND, ATHAD_PERID; '' for none")
 ap.add_argument("--perid-desc", default="12 bar over a 70 °C ocean",
                 help="second line of ATHAD_PERID's label (its ground pressure and temperature in the run drawn)")
 a = ap.parse_args()
@@ -159,6 +161,22 @@ for (name, col, mk, desc, (Tp, txy)), arg in zip(EPOCHS, a.logs):
     ax.plot(T, p, color=col, lw=0.9, ls=(0, (4, 3)), alpha=0.7)                 # total pressure, for scale
     ax.plot(T, pw, color=col, lw=2.0, solid_capstyle="round")                  # water partial pressure
     ax.plot(T[0], pw[0], mk, ms=8, color=col, mec="white", mew=1.5, zorder=5)  # surface
+    # height marks: the column's own z, interpolated in z (T linear, log of the water pressure), only inside the plot
+    km_sets = a.km.split(";") if a.km else []
+    k_idx = [e[0] for e in EPOCHS].index(name)
+    if k_idx < len(km_sets) and km_sets[k_idx].strip():
+        z = np.array([r[0] for r in c])
+        good = pw > 0
+        for zk in [float(v) for v in km_sets[k_idx].split(",")]:
+            if not (z[good].min() < zk < z[good].max()):
+                continue
+            Tk = np.interp(zk, z, T); pk = 10 ** np.interp(zk, z[good], np.log10(pw[good]))
+            if pk < 1.2e-5:
+                continue
+            ax.plot(Tk, pk, "o", ms=3.5, color=col, mec="white", mew=0.6, zorder=6)
+            left = Tk < 260.0                     # ATHAD's cold top: the label goes into the empty ice field on the left
+            ax.annotate(f"{zk:g} km", (Tk, pk), (-5 if left else 6, 0 if left else -3), textcoords="offset points",
+                        fontsize=7, color=col, va="center" if left else "top", ha="right" if left else "left", zorder=6)
     cond = [i for i, r in enumerate(c) if r[4] == "CONDENSING"]
     if cond and cond[0] > 0:                                                   # lowest condensing level (not the ground)
         i = cond[0]
@@ -171,6 +189,7 @@ for (name, col, mk, desc, (Tp, txy)), arg in zip(EPOCHS, a.logs):
 ax.legend(loc="lower right", frameon=False, fontsize=8.5, bbox_to_anchor=(1.0, 0.13))
 ax.set_xlabel("temperature [K]")
 ax.set_ylabel("pressure [bar]  (solid: water vapour partial pressure; dashed: total)")
+if a.km: ax.text(0.995, 0.005, "dots on the coloured curves: height above the ground in that column", transform=ax.transAxes, ha="right", va="bottom", fontsize=7.5, color=MUTED)
 ax.grid(True, which="major", color=GRID, lw=0.6); ax.set_axisbelow(True)
 for s in ("top", "right"): ax.spines[s].set_visible(False)
 ax.set_title("The three Hadean epochs on water's phase diagram", loc="left", fontsize=12, color=INK, pad=10)
