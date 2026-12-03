@@ -1123,7 +1123,19 @@ there) < 90 %: default `run_1000` at it 500 none (its top is held supersaturated
 pattern as ATHAD_COND; the mechanism is inferred from the code and the pattern, NOT traced here.
 **The 40-iteration probe is inconclusive** (PA / PB = S4's settings without / with the switch, cloud probe levels 32-39, 12 threads
 each): at iteration 40 neither arm has the signature yet (8 band cells, none below 90 %), and the switch moves the printed values in
-the 4th digit (OLR 414.97 / 415.03 W/m2, level 35 vapour 569.42 / 569.54 g/kg). Testing it needs >= 200 iterations. Not run.
+the 4th digit (OLR 414.97 / 415.03 W/m2, level 35 vapour 569.42 / 569.54 g/kg). Testing it needs >= 200 iterations.
+**The 200-iteration pair settles it** (QA / QB, same settings, 200 it, 12 threads each, 34 min, the user's instruction "run the 200
+iteration pair"). QA reproduces S4's slices to the cell count; the switch removes ~90 % of the stuck cells and all the heavy ones:
+
+| iteration | cells with the signature, QA (without) | QB (with) |
+|---|---|---|
+| 150 | 22 (level 35, RH(ice) 70-84 %, 38-50 g/kg) | 8 (level 35, RH 84-90 %, 29-34 g/kg) |
+| 200 | 44 (levels 34-35, RH 63-86 %, 3-50 g/kg) | 5 (level 35, RH 64-89 %, 2-9 g/kg) |
+
+So the mechanism is ATHAD's too, and the switch repairs it here as in ATHAD_COND. It is not a small change to this run: at it 200
+the OLR is 341.34 W/m2 without and 355.68 with (+4.2 %), photosphere 230.4 km / 366.7 K against 229.9 km / 368.6 K; the water
+against frozen weights is -0.0423 % in both. (Both arms are on S4's settings, i.e. with the cold-fade deletion that empties this
+tree's top -- section below; neither OLR is a result.) Default stays 0.
 
 ## Ported from ATHAD_PERID 2026-12-03: `ATM_RK_MOIST_BASE`, `ATM_MOIST_SMOOTH`, `ATM_C/CLOUD/ICE_NO_MERID`, ALL DEFAULT 0 -- and what step 4's settings do here
 
