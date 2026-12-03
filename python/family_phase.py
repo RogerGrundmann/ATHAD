@@ -7,6 +7,9 @@ and sublimation curves. Water's phase is decided by its PARTIAL pressure, so tha
 pressure of the column is drawn thin and dashed for scale.
 
     python3 family_phase.py ATHAD.log ATHAD_COND.log ATHAD_PERID.log --iter 500 -o family_phase.png
+
+A log may carry its own iteration as LOG:ITER (e.g. .../T5/run.log:1000); --iter is the default for the others.
+--note replaces the first caption line (markers included; may hold a newline)'s description of where the columns come from.
 """
 import argparse, math, re
 import numpy as np
@@ -49,15 +52,18 @@ ap = argparse.ArgumentParser()
 ap.add_argument("logs", nargs=3)
 ap.add_argument("--iter", type=int, default=500)
 ap.add_argument("-o", default="family_phase.png")
+ap.add_argument("--note", default=None, help="caption text for the source of the columns")
 ap.add_argument("--agni", default="agni_benchmark/agni_b1_profile.csv",
                 help="AGNI's equilibrium column for ATHAD's surface (benchmark b1); '' to leave it out")
+ap.add_argument("--perid-desc", default="12 bar over a 70 °C ocean",
+                help="second line of ATHAD_PERID's label (its ground pressure and temperature in the run drawn)")
 a = ap.parse_args()
 
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
 EPOCHS = [  # name, colour (validated 3-slot set, all pairs), marker, description, (T at which to point, text xy)
     ("ATHAD",       "#f47230", "o", "~4.4 billion years ago:\n250 bar steam over a magma ocean", (1150, (1120, 1.0))),
     ("ATHAD_COND",  "#00b894", "s", "~1 to ~500 million years later: the steam\nrained out, 60 bar over a 240 °C sea", (430, (180, 110))),
-    ("ATHAD_PERID", "#257de0", "D", "~10 to several hundred million years later:\n12 bar over a 70 °C ocean", (290, (330, 4e-4))),
+    ("ATHAD_PERID", "#257de0", "D", "~10 to several hundred million years later:\n" + a.perid_desc, (290, (330, 4e-4))),
 ]
 
 plt.rcParams.update({"font.size": 10, "axes.edgecolor": MUTED, "axes.labelcolor": INK,
@@ -142,8 +148,13 @@ if a.agni and os.path.exists(a.agni):
                 arrowprops=dict(arrowstyle="-", color=REF, lw=0.8))
     ax.plot([], [], color=REF, lw=1.6, ls=(0, (6, 2, 1, 2, 1, 2)), label="AGNI equilibrium (ATHAD surface)")
 
-for (name, col, mk, desc, (Tp, txy)), path in zip(EPOCHS, a.logs):
-    c = read_column(path, a.iter)
+def split_log(arg):
+    m = re.match(r"^(.*):(\d+)$", arg)
+    return (m.group(1), int(m.group(2))) if m else (arg, a.iter)
+
+for (name, col, mk, desc, (Tp, txy)), arg in zip(EPOCHS, a.logs):
+    path, it = split_log(arg)
+    c = read_column(path, it)
     T = np.array([r[1] for r in c]); p = np.array([r[2] for r in c]); pw = np.array([r[3] for r in c])
     ax.plot(T, p, color=col, lw=0.9, ls=(0, (4, 3)), alpha=0.7)                 # total pressure, for scale
     ax.plot(T, pw, color=col, lw=2.0, solid_capstyle="round")                  # water partial pressure
@@ -163,13 +174,14 @@ ax.set_ylabel("pressure [bar]  (solid: water vapour partial pressure; dashed: to
 ax.grid(True, which="major", color=GRID, lw=0.6); ax.set_axisbelow(True)
 for s in ("top", "right"): ax.spines[s].set_visible(False)
 ax.set_title("The three Hadean epochs on water's phase diagram", loc="left", fontsize=12, color=INK, pad=10)
-fig.text(0.012, 0.012, f"Equatorial column, iteration {a.iter} of each model's default run. Filled marker: the ground; "
-         "open marker: the lowest condensing level.\nThe profiles are the models' own and are prescribed on their "
+note = a.note or (f"Equatorial column, iteration {a.iter} of each model's default run. Filled marker: the ground; "
+                  "open marker: the lowest condensing level.")
+fig.text(0.012, 0.012, f"{note}\nThe profiles are the models' own and are prescribed on their "
          "default branch -- not a converged climate. Curves: IAPWS saturation and sublimation.\n"
          "Grey: reference columns -- today's Earth and the pure-steam column computed here, AGNI (Nicholls et al. 2025) run here.\n"
          "Times after the Moon-forming impact: literature ranges -- magma ocean ~1-2 Myr (Zahnle et al. 2007) to ~30-500 Myr "
          "with tidal heating (van Dijk et al. 2025) --\nnot set by the models, which all run with the 4.4-billion-year-old faint Sun.",
          fontsize=7.5, color=MUTED)
-fig.tight_layout(rect=(0, 0.10, 1, 1))
+fig.tight_layout(rect=(0, 0.10 + 0.017 * note.count("\n"), 1, 1))
 fig.savefig(a.o)
 print("wrote", a.o)
