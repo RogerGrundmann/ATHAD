@@ -57,6 +57,11 @@ ap.add_argument("--agni", default="agni_benchmark/agni_b1_profile.csv",
                 help="AGNI's equilibrium column for ATHAD's surface (benchmark b1); '' to leave it out")
 ap.add_argument("--km", default="50,100,150,200,250;10,20,30;5,10,15",
                 help="heights [km] marked on each model's curve, ';' between ATHAD, ATHAD_COND, ATHAD_PERID; '' for none")
+ap.add_argument("--extra", action="append", default=[],
+                help="extra ATHAD arm drawn over the figure: LOG:ITER:LABEL:LINESTYLE (water partial pressure only; e.g. '--' or ':')")
+ap.add_argument("--title", default=None)
+ap.add_argument("--zoom", default=None, help="Tmin,Tmax,pmin,pmax: axis limits for a close-up (labels outside are dropped by matplotlib)")
+ap.add_argument("--flip", action="store_true", help="pressure axis upside down: high pressure at the bottom, as in an atmosphere")
 ap.add_argument("--perid-desc", default="12 bar over a 70 °C ocean",
                 help="second line of ATHAD_PERID's label (its ground pressure and temperature in the run drawn)")
 a = ap.parse_args()
@@ -72,7 +77,7 @@ plt.rcParams.update({"font.size": 10, "axes.edgecolor": MUTED, "axes.labelcolor"
                      "xtick.color": MUTED, "ytick.color": MUTED, "text.color": INK})
 fig, ax = plt.subplots(figsize=(9.0, 6.4), dpi=150)
 ax.set_yscale("log")
-ax.set_xlim(150, 1600); ax.set_ylim(1e-5, 1000)
+ax.set_xlim(150, 1600); ax.set_ylim((1000, 1e-5) if a.flip else (1e-5, 1000))
 
 # phase regions and boundaries
 Tl = np.linspace(TT, TC, 400); Ti = np.linspace(150, TT, 200)
@@ -186,13 +191,26 @@ for (name, col, mk, desc, (Tp, txy)), arg in zip(EPOCHS, a.logs):
                 arrowprops=dict(arrowstyle="-", color=col, lw=1.0))
     ax.plot([], [], color=col, lw=2.0, marker=mk, ms=6, label=name)
 
-ax.legend(loc="lower right", frameon=False, fontsize=8.5, bbox_to_anchor=(1.0, 0.13))
+for ex in a.extra:                                                             # extra ATHAD arms, same colour, other dashes
+    path, it, lab, ls = ex.split(":", 3)
+    c = read_column(path, int(it))
+    T = np.array([r[1] for r in c]); pw = np.array([r[3] for r in c])
+    ax.plot(T, pw, color=EPOCHS[0][1], lw=1.6, ls=ls, label=lab)
+    ax.plot(T[0], pw[0], "o", ms=6, mfc="white", mec=EPOCHS[0][1], mew=1.2, zorder=5)
+
+if a.zoom:
+    z0, z1, z2, z3 = map(float, a.zoom.split(","))
+    ax.set_xlim(z0, z1); ax.set_ylim((z3, z2) if a.flip else (z2, z3))
+    for t_ in list(ax.texts):                          # keep the small height marks, drop the long labels and arrows
+        if t_.get_fontsize() > 7.5: t_.remove()
+ax.legend(loc="upper right", frameon=False, fontsize=8.5, bbox_to_anchor=(1.0, 0.87)) if a.flip else \
+    ax.legend(loc="lower right", frameon=False, fontsize=8.5, bbox_to_anchor=(1.0, 0.13))
 ax.set_xlabel("temperature [K]")
 ax.set_ylabel("pressure [bar]  (solid: water vapour partial pressure; dashed: total)")
 if a.km: ax.text(0.995, 0.005, "dots on the coloured curves: height above the ground in that column", transform=ax.transAxes, ha="right", va="bottom", fontsize=7.5, color=MUTED)
 ax.grid(True, which="major", color=GRID, lw=0.6); ax.set_axisbelow(True)
 for s in ("top", "right"): ax.spines[s].set_visible(False)
-ax.set_title("The three Hadean epochs on water's phase diagram", loc="left", fontsize=12, color=INK, pad=10)
+ax.set_title(a.title or "The three Hadean epochs on water's phase diagram", loc="left", fontsize=12, color=INK, pad=10)
 note = a.note or (f"Equatorial column, iteration {a.iter} of each model's default run. Filled marker: the ground; "
                   "open marker: the lowest condensing level.")
 fig.text(0.012, 0.012, f"{note}\nThe profiles are the models' own and are prescribed on their "
