@@ -1096,6 +1096,25 @@ with a **51 K inversion** to level 37 (283 K); its lid cools to 198 K (464x) whe
 and C, 0.72 in B: the free deep column of B is ~50 K warmer there. 40 it: the free tops have not settled (B at 400 it: tskin T2).
 Draft with the saturation curves: `doc/progt_choice_draft.png` (v2). C stays default 0; A is the decision.
 
+## `ATM_RK_TRUE` -- a true RK4 (2026-12-05, register row HAD-NS-ASYM), DEFAULT 0
+
+**The shipped RK4 breaks invariant 1 and is a race.** `RungeKutta_Atm_Turb.cpp` runs all four stages on one cell and writes the
+result straight into `t`, `u`, `v`, ...; stages 2-4 then read neighbours already at n+1 (j-1, k-1, i-1) or still at n (j+1, k+1,
+i+1) instead of at the same stage. Found with `ATM_SYM_PROBE=<n>` (print-only: max |f(j) - s f(jm-1-j)| / max|f| of t, u, v, w,
+p_dyn, c, cloud, ice at every `groundProbe()` stage for the first n iterations): iteration 0 is symmetric to round-off, and the RK4
+step of iteration 1 alone makes u 1.4e-05 and v 7.7e-06 of their max at 4-6 deg (levels 30-32); `ATM_RK_JREV=1` (debug: sweep j
+south to north) flips the sign of every field's asymmetry at the same cells (`python/symprobe_2026-12-05`). Under
+`collapse(2)` over (i,j) a neighbour at a thread's block edge is written by another thread while it is read, so the result also
+depends on the thread count (24 vs 12 threads, `python/nsasym_2026-12-05`: cloud water 0.78 / 0.027 of its max asymmetric at
+level 35 after 40 it) and plausibly explains item 61's run-to-run divergence. The condensation thresholds amplify it.
+
+`ATM_RK_TRUE=1`: each stage evaluates the RHS for ALL interior cells from one state (pass A), then updates them (pass B); same base
+(`tn`, `un`, ...), same entry state for k1, same clamps; 11 accumulators (~0.24 GB at im = 41). The RHS writes no field it reads at
+a neighbour (`nue` is read at neighbours and set in `TurbulenceAtm`), so pass A is race-free. **Measured** (`python/rktrue_2026-12-05`):
+unset, 16 / 16 output files byte-identical to `7342d81` (2 it, 4 threads); on, 5 / 16, no NaN, RK4 8.8 s against 8.4 s; over 3 it the
+asymmetry stays at round-off (<= 8e-15); 4 and 8 threads give byte-identical output (6 / 6 files, 180 / 180 extrema). Default 0 until a
+longer pair is read and the user decides; flipping it moves every number.
+
 ## Three diagnostics repaired, print / output only (2026-12-05, register rows HAD-BALANCE-ARROW, HAD-BUOY-DIAG0, HAD-CEIL-COUNT)
 
 - **The balance arrow** (`ThermoAtm::printPlanetaryBalance`): fired on `eps_top > 0.9` and compared the OLR with sigma*(mean T_lid)^4, 6 % wrong

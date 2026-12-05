@@ -764,8 +764,45 @@ static void moistBudget(cAtmosphereModel& m, const char* stage, int iter_n)
 // equator (j = (jm-1)/2, k = 0) and the north pole row (j = 0, k = 0), in K, plus the largest single |change|
 // anywhere on the row. Stages are visited in loop order and the chain is continuous, so the stage sums add up to
 // the row's total change. Printed at the diagnostic stride and at the last iteration. Reads only.
+// ATM_SYM_PROBE=<n> (print-only, default 0) -- WHERE THE NORTH-SOUTH SYMMETRY BREAKS (register row HAD-NS-ASYM).
+// Invariant 1: nothing in this model can sustain a hemispheric asymmetry, and iteration 0 is exactly symmetric, yet a
+// seed of ~2e-6 appears in v / u within the first 10 iterations, identical at 12 and 24 threads (python/nsasym_2026-12-05),
+// which the condensation then amplifies. For the first n iterations this prints, at every groundProbe() stage, the largest
+// |f(i,j,k) - s f(i,jm-1-j,k)| / max|f| over the whole grid for t, u, v, w, p_dyn, c, cloud, ice (s = -1 for v, the
+// meridional wind, which is antisymmetric; +1 otherwise), and where it sits. The first stage at which a field leaves
+// exact zero is the routine that breaks the symmetry. Reads only.
+static void symProbe(cAtmosphereModel& m, const char* stage, int iter_n)
+{
+    static const int n_print = [](){ const char* e = getenv("ATM_SYM_PROBE"); return e ? atoi(e) : 0; }();
+    if (n_print <= 0 || iter_n > n_print) return;
+    struct F { const char* name; Array* a; double s; };
+    const F fs[] = { {"t", &m.t, 1.0}, {"u", &m.u, 1.0}, {"v", &m.v, -1.0}, {"w", &m.w, 1.0},
+                     {"p_dyn", &m.p_dyn, 1.0}, {"c", &m.c, 1.0}, {"cloud", &m.cloud, 1.0}, {"ice", &m.ice, 1.0} };
+    const int im = m.im, jm = m.jm, km = m.km;
+    printf("      [sym probe] it %3d %-40s", iter_n, stage);
+    for (const F& f : fs) {
+        double fmax = 0.0, amax = 0.0, asgn = 0.0; int ai = 0, aj = 0, ak = 0;
+        for (int i = 0; i < im; i++)
+            for (int j = 0; j < jm; j++)
+                for (int k = 0; k < km; k++) {
+                    const double x = f.a->x[i][j][k];
+                    if (fabs(x) > fmax) fmax = fabs(x);
+                    if (j < jm / 2) {
+                        const double ds = x - f.s * f.a->x[i][jm - 1 - j][k], d = fabs(ds);
+                        if (d > amax) { amax = d; asgn = ds; ai = i; aj = j; ak = k; }
+                    }
+                }
+        const double r = (fmax > 0.0) ? amax / fmax : 0.0;
+        if (r > 0.0) printf("  %s %+.1e(%d,%d,%d)", f.name, (asgn < 0.0 ? -r : r), ai, 90 - aj, ak);   // sign of f(N) - s f(S)
+        else         printf("  %s 0", f.name);
+    }
+    printf("\n");
+    fflush(stdout);
+}
+
 static void groundProbe(cAtmosphereModel& m, const char* stage, int iter_n, int nm)
 {
+    symProbe(m, stage, iter_n);                                         // ATM_SYM_PROBE: the same stages
     cloudProbe(m, stage, iter_n, nm);                                   // ATM_CLOUD_PROBE: the same stages
     static const bool on = [](){ const char* e = getenv("ATM_GROUND_PROBE"); return e && atoi(e) != 0; }();
     if (!on) return;
