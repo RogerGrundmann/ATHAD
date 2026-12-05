@@ -65,6 +65,9 @@ ap.add_argument("--flip", action="store_true", help="pressure axis upside down: 
 ap.add_argument("--perid-desc", default="12 bar over a 70 °C ocean",
                 help="second line of ATHAD_PERID's label (its ground pressure and temperature in the run drawn)")
 a = ap.parse_args()
+# each --extra arm adds a legend row above the AGNI text (flipped axis): move that text, and ATHAD's label under it,
+# down by about one row so the legend's last row and the AGNI text keep a line's distance (the user, 2026-12-05)
+EXTRA_SHIFT = 1.8 ** len(a.extra) if a.flip else 1.0
 
 INK, MUTED, GRID = "#1f1f1f", "#6b6b6b", "#e6e6e6"
 EPOCHS = [  # name, colour (validated 3-slot set, all pairs), marker, description, (T at which to point, text xy)
@@ -151,7 +154,9 @@ if a.agni and os.path.exists(a.agni):
     ax.plot(Tg_, pg_, color=REF, lw=0.9, ls=(0, (4, 3)), alpha=0.7)
     ax.plot(Tg_, 0.8 * pg_, color=REF, lw=1.6, ls=(0, (6, 2, 1, 2, 1, 2)))
     ax.annotate("AGNI's own equilibrium for ATHAD's surface\n(1D, non-grey, clear sky): warmer deep column,\nno isothermal top; condensation off, so its\ncold top crosses into the ice field",
-                (Tg_[np.argmin(abs(pg_ - 2.0))], 0.8 * 2.0), (880, 1.2e-1), fontsize=8.5, color=INK,
+                (Tg_[np.argmin(abs(pg_ - 2.0))], 0.8 * 2.0),
+                # each --extra arm adds a legend row above this text: move it down by one row plus a blank line per arm
+                (880, 1.2e-1 * EXTRA_SHIFT), fontsize=8.5, color=INK,
                 arrowprops=dict(arrowstyle="-", color=REF, lw=0.8))
     ax.plot([], [], color=REF, lw=1.6, ls=(0, (6, 2, 1, 2, 1, 2)), label="AGNI equilibrium (ATHAD surface)")
 
@@ -194,6 +199,8 @@ for (name, col, mk, desc, (Tp, txy)), arg in zip(EPOCHS, a.logs):
         i = cond[0]
         ax.plot(T[i], pw[i], mk, ms=8, mfc="white", mec=col, mew=1.8, zorder=5)
     n = int(np.argmin(abs(T - Tp)))
+    if name == "ATHAD":                       # keep ATHAD's label below the AGNI text when that has moved down
+        txy = (txy[0], txy[1] * EXTRA_SHIFT)
     ax.annotate(f"{name}\n{desc}", (T[n], pw[n]), txy, fontsize=8.5, color=INK,
                 arrowprops=dict(arrowstyle="-", color=col, lw=1.0))
     ax.plot([], [], color=col, lw=2.0, marker=mk, ms=6, label=name)
