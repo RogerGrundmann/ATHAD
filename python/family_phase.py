@@ -60,6 +60,8 @@ ap.add_argument("--km", default="50,100,150,200,250;10,20,30;5,10,15",
 ap.add_argument("--extra", action="append", default=[],
                 help="extra ATHAD arm drawn over the figure: LOG:ITER:LABEL:LINESTYLE (water partial pressure only; e.g. '--' or ':')")
 ap.add_argument("--title", default=None)
+ap.add_argument("--supersat", action="store_true",
+                help="shade where ATHAD's main curve lies above saturation (vapour partial pressure > p_sat(T))")
 ap.add_argument("--zoom", default=None, help="Tmin,Tmax,pmin,pmax: axis limits for a close-up (labels outside are dropped by matplotlib)")
 ap.add_argument("--flip", action="store_true", help="pressure axis upside down: high pressure at the bottom, as in an atmosphere")
 ap.add_argument("--perid-desc", default="12 bar over a 70 °C ocean",
@@ -170,6 +172,24 @@ for (name, col, mk, desc, (Tp, txy)), arg in zip(EPOCHS, a.logs):
     T = np.array([r[1] for r in c]); p = np.array([r[2] for r in c]); pw = np.array([r[3] for r in c])
     ax.plot(T, p, color=col, lw=0.9, ls=(0, (4, 3)), alpha=0.7)                 # total pressure, for scale
     ax.plot(T, pw, color=col, lw=2.0, solid_capstyle="round")                  # water partial pressure
+    if a.supersat and name == "ATHAD":
+        # supersaturated: the vapour's partial pressure above saturation at the cell's temperature (over ice below the
+        # triple point, over liquid up to the critical point; none above it). Shaded between the curve and the
+        # saturation curve at the same partial pressure, i.e. from the cell's T to its frost / dew point.
+        Tg = np.linspace(150.0, TC, 4000)
+        pg = np.where(Tg < TT, p_sat_ice(Tg), p_sat_liquid(np.clip(Tg, TT, TC)))
+        good = pw > 0
+        lp = np.log10(pw[good]); o = np.argsort(lp)
+        lpd = np.linspace(lp.min(), lp.max(), 3000)
+        Td = np.interp(lpd, lp[o], T[good][o]); pd = 10 ** lpd
+        Tdew = np.interp(lpd, np.log10(pg), Tg, left=np.nan, right=TC)
+        sup = (Td < Tdew) & np.isfinite(Tdew)
+        ax.fill_betweenx(pd, Td, Tdew, where=sup, color=col, alpha=0.28, lw=0, zorder=2)
+        if sup.any():                         # label on the patch itself (a legend row would push the legend onto the AGNI text)
+            k = np.flatnonzero(sup)[np.argmax((Tdew - Td)[sup])]
+            ax.annotate("super-\nsaturated", (0.5 * (Td[k] + Tdew[k]), pd[k]), (157, pd[k] * (25.0 if a.flip else 0.04)),
+                        fontsize=7.5, color=col, ha="left", va="center", zorder=6,
+                        arrowprops=dict(arrowstyle="-", color=col, lw=0.8))
     ax.plot(T[0], pw[0], mk, ms=8, color=col, mec="white", mew=1.5, zorder=5)  # surface
     if name == "ATHAD":
         # ATHAD's ground row is the magma-ocean surface (FluidPhase 12), not air: label it so the marker is not
