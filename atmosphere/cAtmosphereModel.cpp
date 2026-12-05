@@ -1451,6 +1451,7 @@ void cAtmosphereModel::RunTimeSlice(int Ma){
         for(int k = 0; k < km; k++)
             t_top_init[j][k] = t.x[im-1][j][k];
 
+    initWaterColdTrap();                                                // ATM_H2O_INIT_COLDTRAP (default 0); needs t and p_stat
     initCloudIce();                                                     // needs the temperature profile, so it stays after initTemperatureData
 //    init_vapour_cloud();                                                // initialisation of water vapour and cloud/ice formation based on the temperature profile
 

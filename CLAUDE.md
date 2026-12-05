@@ -1062,6 +1062,67 @@ properties (ATNEPT `c116d71`); in-place Gauss–Seidel as a threading defect (AT
 
 ---
 
+## HAD-PROG-T decided 2026-12-04: the profile STAYS PRESCRIBED (the user's choice, option A)
+
+The question was what should set the top ~60 km (levels 35-40, 234-293 km) once `densities()` stops pinning it to
+`max(t_skin, T_ad)`. Three options were put with a draft, `doc/progt_choice_draft.png` (`python/progt_choice_draft.py`; saved logs
+only, no run): **A** keep the prescription; **B** `ATM_PROGNOSTIC_T=1`, free everywhere (written, default off); **C** a hybrid, free
+only where A puts `t_skin` (not written). Equatorial column, from the logs:
+
+| | OLR [W/m2] | photosphere | skin emission | q/q_sat at level 37 | converged |
+|---|---|---|---|---|---|
+| A, `run_1000` it 500 | 135.51 (= `sigma*t_skin^4` = F/2) | 277.0 km, 221.1 K | 100 % | 681 | yes, onto `t_skin` |
+| B, `tskin_2026-11-28/run_T2` it 400 (+ `ATM_SFC_COUPLE=1`, ACCEL 1e4) | 175.63 | 277.8 km, 269.8 K | 0 % | 1.18 (levels 39/40: 2.8 / 16) | no: 171 / 184 / 180 / 176 at it 100-400 |
+
+Below ~1 bar B stays on A's adiabat. **The user chose A.** `ATM_PROGNOSTIC_T` stays default off; C is not written. Consequences, so
+they are not re-opened as defects: the OLR on the default branch is `t_skin` restated (item 73), the supersaturation above the deck is
+the prescription's (item 84, register HAD-SUPERSAT), and the emission level is the prescribed lid (HAD-PHOTOSPHERE). Invariant 3's
+"fixing the prescription is the open task" is answered by this decision for now. The kappa question (HAD-KAPPA-PROG) can only be
+asked on B.
+
+**C written afterwards for comparison (the user: "start C for comparison"), `ATM_PROGNOSTIC_T=2`, default 0.** `ThermoAtm::densities()`:
+per column, below the first level where the adiabat falls under `t_skin` the profile is A's; from that level to the lid (sticky) the
+computed temperature is kept. Byte check (`python/step2_2026-12-04/bc_old`, `bc_new`, 2 it, 24 threads, unset): 6 / 6 output files
+identical. 40 it, same config and threads as the step-2 arms (`c`, `b`), equator, `q/q_sat` and T from the column print:
+
+| it 40 | OLR | photosphere | skin | lev 35 (234.5 km) | 36 (243.9) | 37 (254.4) | 38 (266.0) | 39 (278.9) | 40 (293.4) |
+|---|---|---|---|---|---|---|---|---|---|
+| A | 135.53 | 276.7 km, 221.1 K | 100 % | 7.84, 290 K | 569, 231 K | 620, 221 K | 148, 221 K | 33.2, 221 K | 7.63, 221 K |
+| B | 177.66 | 277.3 km, 272.9 K | 0 % | 0.72, 342 K | 1.28, 310 K | 1.15, 296 K | 1.05, 281 K | 2.01, 256 K | 4.65, 227 K |
+| C | 150.52 | 277.2 km, 263.1 K | 0 % | 7.84, 290 K | 573, 232 K | 1.09, 283 K | 1.12, 268 K | 7.93, 239 K | 464, 198 K |
+
+C brings levels 37-38 onto saturation as B does, but the SEAM LEVEL (36, still on A's adiabat at 232 K, 573x) stays as supersaturated as A,
+with a **51 K inversion** to level 37 (283 K); its lid cools to 198 K (464x) where B's is 227 K. A's level 35 at 290 K is 7.84x in both A
+and C, 0.72 in B: the free deep column of B is ~50 K warmer there. 40 it: the free tops have not settled (B at 400 it: tskin T2).
+Draft with the saturation curves: `doc/progt_choice_draft.png` (v2). C stays default 0; A is the decision.
+
+## `ATM_PRECIP_DIMENSIONAL` and `ATM_COEFF_SHELL` measured at 40 iterations (2026-12-04, register HAD-PRECIP-NORM / HAD-LATM)
+
+`python/step2_2026-12-04` (`run.sh`): 40 it from scratch, repo defaults with panorama and restarts off (`config_pgrid_new.xml`),
+24 threads, one binary (`cli/had` at `c370dca`), arms run one after the other, ~5 min each, all exit 0. Compared with `cmp_extrema.py`.
+
+**Noise floor, measured first (base1 vs base2, same binary, same threads): 167 of 180 printed extrema identical; the rest differ by
+1e-8 .. 1e-6 relative, except min `S_c_c` (0.24 %).** Item 84's 0.12 % in min water vapour does not recur: it is 1.6e-8 here. (Item 84
+ran with Tiedtke, whose triggers were item 61's amplifier; the default is the adjustment since item 87. Not attributed.) OLR 135.53,
+photosphere 276.7 km at 221.11 K, skin emission 100 %, `div(rho u)/rho` rms 2.444e-02 in every arm below; the prescribed branch cannot
+show either knob in the radiation.
+
+**`ATM_PRECIP_DIMENSIONAL=1` (154 of 180 identical): the ice scheme comes off its caps.** On the default, `S_v` sits at +1.000000 /
+-1.000000 g/kg/s and `S_i`, `S_g` at -1.000000 (= `S_max` = 1e-3 /s); with the knob max / min `S_v` 0.128 / -0.317, min `S_i` -0.484,
+min `S_g` -0.016, max `S_i` 0.003 -> 0.186. Graupel precipitation 259.2 mm/d (= `P_max_flux`) -> 0.021 mm/d, so the max total goes
+583.2 -> 324.0 mm/d. The `[precip cap]` line (rain cut off at `P_max_flux`, cos-lat mean, last pass): **rain 2.78e10 mm/d -> 42 045,
+snow 2.29e8 -> 101** -- the default's cut-off is the flux divided by the 1e-6 floor of `P_rain_0` (item 76), not rain. Still on caps
+with the knob: max `S_r`, `S_s`, `S_g` = 1.000000, rain 129.6 and snow 259.2 mm/d. Min water vapour 512.94 -> 539.11 g/kg (+5.1 %),
+max cloud ice +0.2 %; temperature, winds, Psi, OLR at the noise floor. Same direction as ATHAD_PERID, where the knob is default 1.
+
+**`ATM_COEFF_SHELL=1` (152 of 180 identical): only `Q_Latent` moves by the length ratio.** Max / min `Q_Latent` 0.964 / -0.858 ->
+0.0517 / -0.0460 (-94.64 %, a factor 18.66 = `metricShellLength()` / `L_atm` on this grid); TKE -0.13 %, eddy viscosity -0.29 %,
+turbulent production -0.8 %, max `presgrad force` -2.4 %, min `w` +0.06 %, everything else at the noise floor. At 40 it on the
+prescribed branch the ~19x on the damping and forcing coefficients reaches almost nothing printed; what `Q_Latent` drives is overwritten
+by `densities()`. Says nothing about the free branch or about a raised `dt`, which is what HAD-LATM is for.
+
+Both stay default 0; the flip is the user's call.
+
 ## Sphere `.vts` and cloudview, written with the panorama (2026-11-27), `ATM_SPHERE` / `ATM_CLOUDVIEW` default 1
 
 Every panorama write (`paraview_panorama_vts_flag`, `panorama_print`) now also writes, in `Paraview_Atm.cpp`:

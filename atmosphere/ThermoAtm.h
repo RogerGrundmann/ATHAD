@@ -1380,8 +1380,19 @@ public:
 
         // See the note at the T_i assignment. Default 0 = the profile stays prescribed and
         // the model is bit-identical.
-        static const bool prognostic_t = [](){ const char* e = getenv("ATM_PROGNOSTIC_T");
-                                               return e ? (atof(e) != 0.0) : false; }();
+        // ATM_PROGNOSTIC_T=2 (2026-12-04, option C of the HAD-PROG-T draft, for comparison only;
+        // the user kept A as the default): HYBRID. Below the level where the adiabat first drops
+        // under t_skin the column is prescribed exactly as in A (there max(t_skin, T_ad) = T_ad);
+        // from that level up -- exactly where A would write the isothermal t_skin -- the
+        // temperature the radiation, the dynamics and the latent heat computed is kept. The
+        // switch is per column and sticky (once free, free to the lid), so the seam sits where
+        // A's isothermal top begins and moves only with the surface temperature and composition.
+        static const int prog_mode = [](){ const char* e = getenv("ATM_PROGNOSTIC_T");
+                                           const int v = e ? (int)atof(e) : 0;
+                                           if (v == 2) std::cout << "   ATM_PROGNOSTIC_T=2: hybrid -- prescribed adiabat below the "
+                                                                    "t_skin crossing, free temperature above it" << std::endl;
+                                           return v; }();
+        const bool prognostic_t = (prog_mode == 1);
 
         // ATM_SKIN_TAU (default 0) - replace the ISOTHERMAL top with the grey
         // radiative-equilibrium profile. Item 67's named follow-up: an isothermal lid is
@@ -1474,6 +1485,7 @@ public:
                 // 0.02 % — 1e-2*42.97*387.9*1500 = 250047 hPa against p_0 = 250000 — so this
                 // does not move the initial state, only its drift.
                 double p_prev = m.p_0;                                  // [hPa]
+                bool free_top = false;                                  // ATM_PROGNOSTIC_T=2 only
 
                 for (int i = 0; i < m.im; i++) {
                     const double q_v = m.c.x[i][j][k];
@@ -1528,6 +1540,10 @@ public:
                             T_top = m.t_skin
                                   * pow(1.0 + 1.5 * m.tau_above.x[i][j][k], 0.25);
 
+                        if (prog_mode == 2) {
+                            if (!free_top && T_ad < m.t_skin) free_top = true;
+                            T_i = free_top ? std::max(180.0, m.t.x[i][j][k] * m.t_0) : T_ad;
+                        } else
                         T_i = prognostic_t
                             ? std::max(180.0, m.t.x[i][j][k] * m.t_0)
                             : (skin_tau == 1 ? (T_ad >= m.t_skin ? T_ad : T_top)

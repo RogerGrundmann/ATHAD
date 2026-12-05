@@ -485,6 +485,7 @@ private:
     void initTemperatureData(int Ma);
 
     void initWaterWapour();
+    void initWaterColdTrap();       // ATM_H2O_INIT_COLDTRAP=1 (default 0): cap c at the running-minimum q_sat; after initTemperatureData
     void initCO2();                 // the CO2 initial condition; must precede initTemperatureData
     void initCloudIce();
     void init_vapour_cloud();

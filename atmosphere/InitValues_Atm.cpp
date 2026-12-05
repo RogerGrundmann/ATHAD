@@ -919,6 +919,66 @@ void cAtmosphereModel::initWaterWapour() {
 *
 */
 // ===========================================================================
+// initWaterColdTrap — ATM_H2O_INIT_COLDTRAP=1 (default 0; 2026-12-04, the user: "the fixed bottom initial conditions
+// in ATHAD should be handled like the ones in the siblings"). The cold-trap half of ATHAD_COND's initWaterWapour:
+//
+//     c(i) = min( c_0,  max( min_{0..i} q_sat(T, p),  floor ) )
+//
+// WHY. initWaterWapour puts c = c_0 = 0.6724 at EVERY level, up to the 221 K lid, on the assumption that the
+// saturation adjustment would draw the top down. On the default settings it never does: RK4 builds c from the copy
+// saved at the end of the previous iteration, so what the moist block does to c on rows 1..im-2 is dropped
+// (cAtmosphereModel.h, ATM_RK_MOIST_BASE) and the same condensation is made again at every call. The top's vapour is
+// therefore what this initial condition put there, plus transport: 666-681 g/kg at levels 36-38 after 500 iterations,
+// 100-600x ice saturation (README item 84, register HAD-SUPERSAT). The siblings start on the saturation curve.
+//
+// WHAT CARRIES OVER AND WHAT DOES NOT. Their column is anchored at a sea, where the vapour IS at saturation; ATHAD's
+// ground is supercritical melt, q_sat = 1 (no limit) there and up to ~225 km, so the c_0 cap keeps the whole deep column
+// at the composition value and only the levels above the first saturating level change. The running minimum is the
+// physics (a parcel's water is set by the driest point it has passed through) and also the guard: q_sat returns 1
+// again wherever p_sat exceeds p, which would otherwise refill the top.
+//
+// WHERE IT RUNS. ATHAD lays c down BEFORE initTemperatureData (README item 22: the column is integrated on R and cp of
+// the real composition), so the cold trap cannot sit inside initWaterWapour: it needs t and p_stat. It runs after
+// initTemperatureData and before initCloudIce and the first SaturationAdjustment; densities() then rebuilds the column
+// on the new c. q_sat is taken on this initial column, whose top is at the configured t_skin start (254 K), not the
+// relaxed ~221 K, so the top starts somewhat moister than the converged lid allows. Same q_sat as SaturationAdjustment
+// (saturationPressureAuto, M_nonwater of the local c and co2).
+//
+// ATM_H2O_INIT_FLOOR [kg/kg], default 0: the dry floor above the cold trap (ATHAD_COND's c_h2o_dry_top). 0 = none.
+// ===========================================================================
+void cAtmosphereModel::initWaterColdTrap() {
+    static const bool on = [](){ const char* e = getenv("ATM_H2O_INIT_COLDTRAP"); return e && atoi(e) != 0; }();
+    if (!on) return;
+    const double floor_q = [](){ const char* e = getenv("ATM_H2O_INIT_FLOOR"); return e ? atof(e) : 0.0; }();
+
+    long changed = 0; double c_min = 1.0; int i_first = im;
+    #pragma omp parallel for collapse(2) reduction(+:changed) reduction(min:c_min, i_first)
+    for (int j = 0; j < jm; j++) {
+        for (int k = 0; k < km; k++) {
+            double q_sat_min = 1.0;
+            for (int i = i_topography[j][k] + 1; i < im; i++) {
+                const double T_i = t.x[i][j][k] * t_0;                         // [K]
+                const double p_i = p_stat.x[i][j][k];                          // [hPa]
+                const double M_o = AtmMixture::M_nonwater(c.x[i][j][k], co2.x[i][j][k], m_comp.M_bg);
+                const double q_s = SaturationH2O::saturationMassFractionAt(T_i, p_i, M_o);
+                if (q_s < q_sat_min) q_sat_min = q_s;
+                const double c_new = std::min(c_0, std::max(q_sat_min, floor_q));
+                if (c_new < c.x[i][j][k]) {
+                    c.x[i][j][k] = c_new; changed++;
+                    if (i < i_first) i_first = i;
+                }
+                if (c.x[i][j][k] < c_min) c_min = c.x[i][j][k];
+            }
+        }
+    }
+    std::cout << "      AGCM: ATM_H2O_INIT_COLDTRAP=1 -- water vapour capped at the running-minimum q_sat (floor "
+              << floor_q << " kg/kg): " << changed << " cells lowered, lowest level " << i_first
+              << ", min c " << c_min << " kg/kg" << std::endl;
+}
+/*
+*
+*/
+// ===========================================================================
 // initCO2 — the CO2 initial condition.
 //
 // Lives here, with the other initialisers, rather than in ThermoAtm: it is an initial
