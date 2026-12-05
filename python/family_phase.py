@@ -166,6 +166,13 @@ for (name, col, mk, desc, (Tp, txy)), arg in zip(EPOCHS, a.logs):
     ax.plot(T, p, color=col, lw=0.9, ls=(0, (4, 3)), alpha=0.7)                 # total pressure, for scale
     ax.plot(T, pw, color=col, lw=2.0, solid_capstyle="round")                  # water partial pressure
     ax.plot(T[0], pw[0], mk, ms=8, color=col, mec="white", mew=1.5, zorder=5)  # surface
+    if name == "ATHAD":
+        # ATHAD's ground row is the magma-ocean surface (FluidPhase 12), not air: label it so the marker is not
+        # read as the lowest atmospheric level (the user, 2026-12-05). COND / PERID: their seas are in their labels.
+        right = T[0] < 1300.0                     # a cold ground (e.g. the uncoupled long run): room to its right
+        ax.annotate("magma-ocean surface (the ground, not air)", (T[0], pw[0]), (-10 if right else 10, -7),
+                    textcoords="offset points", fontsize=7.5, color=col, ha="left" if right else "right",
+                    va="top" if a.flip else "bottom", zorder=6)
     # height marks: the column's own z, interpolated in z (T linear, log of the water pressure), only inside the plot
     km_sets = a.km.split(";") if a.km else []
     k_idx = [e[0] for e in EPOCHS].index(name)
