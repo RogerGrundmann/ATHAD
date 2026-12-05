@@ -1096,6 +1096,24 @@ with a **51 K inversion** to level 37 (283 K); its lid cools to 198 K (464x) whe
 and C, 0.72 in B: the free deep column of B is ~50 K warmer there. 40 it: the free tops have not settled (B at 400 it: tskin T2).
 Draft with the saturation curves: `doc/progt_choice_draft.png` (v2). C stays default 0; A is the decision.
 
+## Three diagnostics repaired, print / output only (2026-12-05, register rows HAD-BALANCE-ARROW, HAD-BUOY-DIAG0, HAD-CEIL-COUNT)
+
+- **The balance arrow** (`ThermoAtm::printPlanetaryBalance`): fired on `eps_top > 0.9` and compared the OLR with sigma*(mean T_lid)^4, 6 % wrong
+  at eps 0.93 (item 85). It now prints the lid layer's OWN emission (mean of eps*sigma*T^4) and its share of the OLR, and fires only at >= 99 %.
+  Measured 10 it from long_B leg 1's restart at 1000 (free T): **77-84 % of the OLR**, eps 0.83-0.87 -- the lid is not opaque there.
+- **`BuoyancyForce` at iteration 0** (`ThermoAtm::forces`): `t_ref_level` was empty before the first RK4 step, so the field took the
+  t_ref = 1.0 fallback (max 1.85, shaped like T). It is filled there now: -0.062 .. +0.014. RK4 recomputes the array before any read.
+- **The c <= 1 - co2 ceiling's deleted water**: the census total counted one of three clamps. The moist block's clamp
+  (`cAtmosphereModel.cpp`, the `cloud_cap` block) was silent and `SaturationAdjustment`'s counted cells, not mass; both now add to
+  `m_q_h2o_clipped` with the same column-mass weights, the moist-block clamp prints its cells, and the total prints in scientific
+  notation (fixed 6 dp printed 0.000000 for ~1e-7). `UtilsAtm::valueLimitationAtm` (`UtilsAtm.h:266`), which item 82 blamed, is
+  commented out at both call sites and never runs. Measured on the same restart: 5 000-9 000 cells per moist call, **1.1e-7 kg/kg
+  deleted in 10 iterations** -- the field sits on the ceiling, but removes almost nothing per step.
+
+Byte check (`python/diag_2026-12-05`, 2 it from scratch, 4 threads, every writer at 2; `bin_old` = the working tree with only these
+edits undone): 13 / 16 output files identical, the three iteration-0 slices differ in `BuoyancyForce` only; no NaN. The restart pair
+(`rs_old` / `rs_new`): OLR, lid T and water extrema identical.
+
 ## `ATM_PRECIP_DIMENSIONAL` and `ATM_COEFF_SHELL` measured at 40 iterations (2026-12-04, register HAD-PRECIP-NORM / HAD-LATM)
 
 `python/step2_2026-12-04` (`run.sh`): 40 it from scratch, repo defaults with panorama and restarts off (`config_pgrid_new.xml`),

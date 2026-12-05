@@ -2440,7 +2440,15 @@ cout << endl << endl << endl << "      AGCM: run_3D_loop atm ...................
                     // one. See param.py (cloud_cap): on ATHAD it is not a backstop, it is
                     // setting the condensate.
                     const double CLOUD_ICE_MAX = cloud_cap;                 // [kg/kg]
-                    #pragma omp parallel for collapse(2) schedule(static)
+                    // HAD-CEIL-COUNT (2026-12-05): the c <= 1 - co2 clamp below deleted water
+                    // silently, so the census line printed "deleted by the c ceiling 0.000000"
+                    // while c sat on the ceiling (794.7 g/kg, README items 79, 82). It now adds
+                    // the mass it removes to m_q_h2o_clipped, with the same column-mass weights
+                    // as the every-iteration ceiling further down. Count only; c is unchanged.
+                    long   n_cv_clip = 0;
+                    double q_cv_clip = 0.0, w_cv_air = 0.0;
+                    #pragma omp parallel for collapse(2) schedule(static) \
+                            reduction(+:n_cv_clip,q_cv_clip,w_cv_air)
                     for (int i = 0; i < im; i++) {
                         for (int j = 0; j < jm; j++) {
                             for (int k = 0; k < km; k++) {
@@ -2466,6 +2474,17 @@ cout << endl << endl << endl << "      AGCM: run_3D_loop atm ...................
                                 // gas constant, pinned at 415.1, showed it. On Earth water is
                                 // ~1 % of the mass, so 1 and 1 - co2 are the same number.
                                 const double cv_max = std::max(0.0, 1.0 - co2.x[i][j][k]);
+                                {
+                                    const double dp_Pa = (i < im - 1)
+                                        ? (p_stat.x[i][j][k] - p_stat.x[i+1][j][k]) * 100.0
+                                        :  p_stat.x[i][j][k] * 100.0;
+                                    const double u_air = (dp_Pa > 0.0) ? dp_Pa / g : 0.0;
+                                    w_cv_air += u_air;
+                                    if (cv > cv_max) {
+                                        q_cv_clip += (cv - cv_max) * u_air;
+                                        n_cv_clip++;
+                                    }
+                                }
                                 if (cv > cv_max) cv = cv_max;
                                 const double sum = cld + ic;
                                 if (sum > CLOUD_ICE_MAX) {
@@ -2479,6 +2498,12 @@ cout << endl << endl << endl << "      AGCM: run_3D_loop atm ...................
                             }
                         }
                     }
+                    if (w_cv_air > 0.0) m_q_h2o_clipped += q_cv_clip / w_cv_air;
+                    if (n_cv_clip > 0 && iter_n % diagnosticStride() == 0)
+                        cout << "      AGCM: moist-block clamp c = 1 - co2 hit in " << n_cv_clip
+                             << " cells, deleting " << scientific << setprecision(3)
+                             << q_cv_clip / std::max(w_cv_air, 1e-300) << fixed
+                             << " kg/kg (mass-weighted) this call" << endl;
                 }
                 iceCensusFn(*this, "B1 leaving moist block, post cloud_cap clamp");
                 groundProbe(*this, "rest of moist block", iter_n, nm);

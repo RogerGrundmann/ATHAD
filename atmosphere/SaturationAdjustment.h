@@ -548,8 +548,11 @@ private:
         const double cloud_cap = m.cloud_cap;   // kg/kg condensate ceiling (parameter)
 
         long n_ceiling = 0;                    // cells hitting the water-vapour ceiling
+        // HAD-CEIL-COUNT (2026-12-05): the cells were counted, the deleted mass was not; it now
+        // goes into m.m_q_h2o_clipped (column-mass weights, as in cAtmosphereModel.cpp). Count only.
+        double q_clip = 0.0, w_air = 0.0;
 
-        #pragma omp parallel for collapse(2) schedule(static) reduction(+:n_ceiling)
+        #pragma omp parallel for collapse(2) schedule(static) reduction(+:n_ceiling,q_clip,w_air)
         for (int i = 0; i < m.im; i++) {
             for (int j = 0; j < m.jm; j++) {
                 double *c_row     = m.c.x[i][j];
@@ -580,6 +583,14 @@ private:
                     // impossible; the counter is what says how hard it is having to work.
                     // A run where n_ceiling stays large is not to be trusted.
                     const double c_max = std::max(0.0, 1.0 - m.co2.x[i][j][k]);
+                    {
+                        const double dp_Pa = (i < m.im - 1)
+                            ? (p_row[k] - m.p_stat.x[i+1][j][k]) * 100.0
+                            :  p_row[k] * 100.0;
+                        const double u_air = (dp_Pa > 0.0) ? dp_Pa / m.g : 0.0;
+                        w_air += u_air;
+                        if (c_row[k] > c_max) q_clip += (c_row[k] - c_max) * u_air;
+                    }
                     if (c_row[k] > c_max) { c_row[k] = c_max; n_ceiling++; }
 
                     double T_dim = t_row_nd[k] * m.t_0;
@@ -737,6 +748,7 @@ private:
             }
         }
 
+        if (w_air > 0.0) m.m_q_h2o_clipped += q_clip / w_air;
         if (n_ceiling > 0)
             std::cout << "      SaturationAdjustment: water-vapour ceiling c = 1 - co2 hit in "
                       << n_ceiling << " cells (water deleted there — see the note above)"

@@ -458,6 +458,13 @@ public:
             costhe_table[j] = cos(m.the.z[j]);
         }
 
+        // HAD-BUOY-DIAG0 (2026-12-05): t_ref_level is sized only by computeLevelMeanTemperature(),
+        // which runs at the start of each RK4 step, so on the iteration-0 write it was empty and
+        // BuoyancyForce took the t_ref = 1.0 fallback below (~300x too large, shaped like T, not
+        // an anomaly; README item 28). Fill it here when it is missing. No physics change: the
+        // array is read only inside RK4, which recomputes it from the current t before any read.
+        if ((int)m.t_ref_level.size() != m.im) m.computeLevelMeanTemperature();
+
         #pragma omp parallel for collapse(2)
         for (int i = 1; i < m.im-1; i++) {
             for (int j = 1; j < m.jm-1; j++) {
@@ -910,7 +917,8 @@ public:
                  << q_mean << " kg/kg   (initial " << m.m_q_h2o_ref
                  << ", drift " << showpos << setprecision(4) << drift << " %"
                  << noshowpos << ";  deleted by the c ceiling so far "
-                 << setprecision(6) << m.m_q_h2o_clipped << " kg/kg)" << endl;
+                 << scientific << setprecision(3) << m.m_q_h2o_clipped << fixed
+                 << " kg/kg, mass-weighted, all three clamps)" << endl;   // HAD-CEIL-COUNT 2026-12-05: was fixed 6 dp, which printed 0.000000 for ~1e-7
 
             const double drift_fixed = (m.m_q_h2o_fixed_ref > 0.0)
                                      ? 100.0 * (q_fixed / m.m_q_h2o_fixed_ref - 1.0) : 0.0;
@@ -1226,11 +1234,11 @@ public:
         double alb_mean = 0.0, sw_mean = 0.0, abs_mean = 0.0;
         const bool measured = m.planetaryShortWave(alb_mean, sw_mean, abs_mean);
 
-        double w_sum = 0.0, olr_w = 0.0, lid_w = 0.0, eps_top_w = 0.0;
+        double w_sum = 0.0, olr_w = 0.0, lid_w = 0.0, eps_top_w = 0.0, lidem_w = 0.0;
         for (int j = 0; j < m.jm; j++) {
             const double w = cos((j / (double)(m.jm - 1) - 0.5) * M_PI);
 
-            double olr_k = 0.0, lid_k = 0.0, eps_top_k = 0.0;
+            double olr_k = 0.0, lid_k = 0.0, eps_top_k = 0.0, lidem_k = 0.0;
             for (int k = 0; k < m.km; k++) {
                 // Upward flux at the top: every layer's emission attenuated by all the
                 // layers above it, plus the surface seen through the whole column.
@@ -1244,20 +1252,25 @@ public:
                 olr_k     += olr;
                 lid_k     += m.t.x[m.im-1][j][k] * m.t_0;
                 eps_top_k += m.epsilon.x[m.im-1][j][k];
+                // the lid layer's OWN emission to space (nothing above it attenuates it)
+                lidem_k   += m.epsilon.x[m.im-1][j][k] * m.sigma * pow(m.t.x[m.im-1][j][k] * m.t_0, 4.0);
             }
             olr_k     /= (double)m.km;
             lid_k     /= (double)m.km;
             eps_top_k /= (double)m.km;
+            lidem_k   /= (double)m.km;
 
             w_sum     += w;
             olr_w     += w * olr_k;
             lid_w     += w * lid_k;
             eps_top_w += w * eps_top_k;
+            lidem_w   += w * lidem_k;
         }
 
         const double olr_mean = olr_w / w_sum;
         const double lid_mean = lid_w / w_sum;
         const double eps_top  = eps_top_w / w_sum;
+        const double lid_emit = lidem_w / w_sum;
         const double in_mean  = abs_mean + m.geothermal_flux;
 
         cout << endl << "      Planetary balance — " << label << endl;
@@ -1289,8 +1302,17 @@ public:
              << " K  /  eps = " << setprecision(4) << eps_top << endl;
         cout << "        sigma*T_lid^4 .................... = " << setprecision(2)
              << m.sigma * pow(lid_mean, 4.0) << " W/m2";
-        if (eps_top > 0.9)
-            cout << "   <-- the OLR above IS this: the lid is opaque, so the model"
+        cout << endl;
+        // HAD-BALANCE-ARROW (2026-12-05): the arrow used to fire on eps_top > 0.9 and compared
+        // the OLR with sigma*(mean T_lid)^4, so at eps = 0.9311 it claimed an identity that held
+        // only to 6 % (README item 85). It now fires on what it asserts: the lid layer's own
+        // emission, mean of eps*sigma*T^4 over the columns, is >= 99 % of the OLR. The share is
+        // printed either way. Print-only.
+        const double lid_share = (olr_mean > 0.0) ? lid_emit / olr_mean : 0.0;
+        cout << "        lid layer's own emission ......... = " << setprecision(2) << lid_emit
+             << " W/m2 = " << setprecision(1) << 100.0 * lid_share << " % of the OLR";
+        if (lid_share >= 0.99)
+            cout << "   <-- the OLR above IS the lid's emission: the model"
                  << " reports a prescribed temperature, not a computed flux";
         cout << endl;
 
