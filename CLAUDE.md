@@ -91,7 +91,7 @@ asserted.
    at 1500 K, which flips the sign of any `p − E` denominator) and never the dilute
    `q_sat = ep·E/(p−E)` (water is the bulk gas, so there is no small parameter).
 
-3. **Radiation runs in mode 2** (direct σT⁴), **and `ATM_RAD_DIRECT` is the default solver since 2026-08-22** (item 71): the Lambda iteration converges monotonically onto the closed form (243.43 → 227.55 → 212.54 → **211.57** W/m² at n_lambda 4/64/512/direct), so the shipped 4 sweeps were **15 % high** at no saving in time. `ATM_RAD_DIRECT=0` restores it; **every OLR in this file predates the flip**. Item 30's "0.15 %" does not reproduce (13.09 % shipped, 8.69 % with `ATM_SKIN_GREY=0`) and is unattributed. Modes 0/1/3/4/5 all lean on the Scotese
+3. **SINCE 2026-12-05 THE PROFILE IS FREE BY DEFAULT** (`ATM_PROGNOSTIC_T=1` with the coupled ground; section 'HAD-PROG-T decided 2026-12-05'), so what this invariant says about the prescription describes `ATM_PROGNOSTIC_T=0`. **Radiation runs in mode 2** (direct σT⁴), **and `ATM_RAD_DIRECT` is the default solver since 2026-08-22** (item 71): the Lambda iteration converges monotonically onto the closed form (243.43 → 227.55 → 212.54 → **211.57** W/m² at n_lambda 4/64/512/direct), so the shipped 4 sweeps were **15 % high** at no saving in time. `ATM_RAD_DIRECT=0` restores it; **every OLR in this file predates the flip**. Item 30's "0.15 %" does not reproduce (13.09 % shipped, 8.69 % with `ATM_SKIN_GREY=0`) and is unattributed. Modes 0/1/3/4/5 all lean on the Scotese
    snapshot or the 280 ppm CO₂ reference; neither exists at 4.4 Ga. Radiation must *set*
    the profile, not nudge it toward a prescribed one — **and by default it still does not**:
    `ThermoAtm::densities()` re-imposes the adiabat on `t` every iteration, overwriting
@@ -1062,7 +1062,25 @@ properties (ATNEPT `c116d71`); in-place Gauss–Seidel as a threading defect (AT
 
 ---
 
-## HAD-PROG-T decided 2026-12-04: the profile STAYS PRESCRIBED (the user's choice, option A)
+## HAD-PROG-T decided 2026-12-05: B IS THE DEFAULT -- free temperature with the coupled ground (the user's choice; it was A on 12-04)
+
+**SINCE 2026-12-05 `ATM_PROGNOSTIC_T=1`, `ATM_SFC_COUPLE=1` and `ATM_SFC_ACCEL=1e4` ARE THE DEFAULTS** (the user: "Make B the default").
+`ATM_PROGNOSTIC_T=0 ATM_SFC_COUPLE=0 ATM_SFC_ACCEL=1` restores the prescribed profile exactly (byte check `python/progt_2026-12-05`).
+**Every number in this file from before 2026-12-05 belongs to the prescribed branch unless it says otherwise**, and invariant 3's
+"`densities()` re-imposes the adiabat" no longer describes the default: `densities()` keeps the temperature the radiation, the
+dynamics and the latent heat computed. The two go together because B without the coupled ground cools the ground: long_B leg 1
+(Newton surface step) took the equatorial ground 1500 -> 1132 K under ~1461 K air in 1000 iterations. **The reference run of the new
+default is `python/long_Bcpl_2026-12-05`** (1000 it from scratch, 24 threads, 6783 s, exit 0, no NaN): equatorial ground 1493.6 K on
+1491.5 K level-1 air at it 1000; OLR 175.92 W/m2, oscillating 171-176 from ~it 400 and not drifting; photosphere 281.9 km at 264.1 K;
+the lid layer emits 77-84 % of the OLR (eps 0.83-0.87, not opaque). It predates `ATM_RK_TRUE` (also made the default on 12-05).
+**Not converged as a climate**: 1000 iterations are minutes to an hour of physical time (item 47); the column heat capacity is not
+accelerated (the user's decision of 11-29). The supersaturation above the deck and the prescribed-lid emission (items 84, HAD-SUPERSAT,
+HAD-PHOTOSPHERE) were the prescription's and are gone with it; levels 36-38 run at q/q_sat 1.04-1.23 (b400), the lid levels 2-4.
+`ATM_H2O_INIT_COLDTRAP=1` (default 0, 12-04, `python/coldtrap_2026-12-04`, 40 it): on B it removes the whole deck (cloud 41.6 ->
+1e-5 g/kg, OLR 177.7 -> 406.4 W/m2, top 227 -> 300 K, subsaturated) -- an initial condition the model does not recover from in 40 it;
+stays off. The 12-04 text follows unchanged.
+
+### The 12-04 decision (superseded): the profile STAYS PRESCRIBED (option A)
 
 The question was what should set the top ~60 km (levels 35-40, 234-293 km) once `densities()` stops pinning it to
 `max(t_skin, T_ad)`. Three options were put with a draft, `doc/progt_choice_draft.png` (`python/progt_choice_draft.py`; saved logs
@@ -1096,7 +1114,9 @@ with a **51 K inversion** to level 37 (283 K); its lid cools to 198 K (464x) whe
 and C, 0.72 in B: the free deep column of B is ~50 K warmer there. 40 it: the free tops have not settled (B at 400 it: tskin T2).
 Draft with the saturation curves: `doc/progt_choice_draft.png` (v2). C stays default 0; A is the decision.
 
-## `ATM_RK_TRUE` -- a true RK4 (2026-12-05, register row HAD-NS-ASYM), DEFAULT 0
+## `ATM_RK_TRUE` -- a true RK4 (2026-12-05, register row HAD-NS-ASYM), DEFAULT 1 since 2026-12-05 (=0 restores)
+
+**DEFAULT 1 SINCE 2026-12-05** (the user's instruction, "make it default in all three"; also in ATHAD_COND and ATHAD_PERID). **Every number in this file from before it belongs to the in-place RK4**, reachable with `ATM_RK_TRUE=0`. The 40-iteration pair (`python/rktrue_2026-12-05/pair40`, step2's config, 24 threads): 131 / 180 printed extrema identical; `[streamfn] N-S asymmetry` 1.24e-07 -> -7.07e-15; OLR, photosphere (276.7 km, 221.11 K), temperature, winds, Psi and the water fields within 0.02 %; the turbulence terms move most (`ubud_diff` -19 / +42 % at ~1e-4, min dis source -4.8 %); wall clock +8 % (433 s against 402 s); no NaN.
 
 **The shipped RK4 breaks invariant 1 and is a race.** `RungeKutta_Atm_Turb.cpp` runs all four stages on one cell and writes the
 result straight into `t`, `u`, `v`, ...; stages 2-4 then read neighbours already at n+1 (j-1, k-1, i-1) or still at n (j+1, k+1,
@@ -1112,8 +1132,7 @@ level 35 after 40 it) and plausibly explains item 61's run-to-run divergence. Th
 (`tn`, `un`, ...), same entry state for k1, same clamps; 11 accumulators (~0.24 GB at im = 41). The RHS writes no field it reads at
 a neighbour (`nue` is read at neighbours and set in `TurbulenceAtm`), so pass A is race-free. **Measured** (`python/rktrue_2026-12-05`):
 unset, 16 / 16 output files byte-identical to `7342d81` (2 it, 4 threads); on, 5 / 16, no NaN, RK4 8.8 s against 8.4 s; over 3 it the
-asymmetry stays at round-off (<= 8e-15); 4 and 8 threads give byte-identical output (6 / 6 files, 180 / 180 extrema). Default 0 until a
-longer pair is read and the user decides; flipping it moves every number.
+asymmetry stays at round-off (<= 8e-15); 4 and 8 threads give byte-identical output (6 / 6 files, 180 / 180 extrema). Flipping it moved every number; see the paragraph above.
 
 ## Three diagnostics repaired, print / output only (2026-12-05, register rows HAD-BALANCE-ARROW, HAD-BUOY-DIAG0, HAD-CEIL-COUNT)
 
@@ -1133,7 +1152,18 @@ Byte check (`python/diag_2026-12-05`, 2 it from scratch, 4 threads, every writer
 edits undone): 13 / 16 output files identical, the three iteration-0 slices differ in `BuoyancyForce` only; no NaN. The restart pair
 (`rs_old` / `rs_new`): OLR, lid T and water extrema identical.
 
-## `ATM_PRECIP_DIMENSIONAL` and `ATM_COEFF_SHELL` measured at 40 iterations (2026-12-04, register HAD-PRECIP-NORM / HAD-LATM)
+## `ATM_PRECIP_DIMENSIONAL` and `ATM_COEFF_SHELL`: BOTH DEFAULT 1 SINCE 2026-12-05 (register HAD-PRECIP-NORM / HAD-LATM, closed)
+
+**Both flipped on 2026-12-05** (the user: "the shell length (ATM_COEFF_SHELL=1) becomes the default", then "make
+ATM_PRECIP_DIMENSIONAL the default"). `ATM_COEFF_SHELL=0` restores `L_atm` for the seven coefficients exactly;
+`ATM_PRECIP_DIMENSIONAL=0` restores the double normalisation of the rain flux by `P_rain_0` exactly. **Every number in this
+file from before 2026-12-05 belongs to `L_atm` and to the normalised flux.** `ATM_MELT_LIMIT` stays default 0 here (the
+user, 12-05), unlike ATHAD_PERID. Buoyancy and `nue_air_nd` stay on `L_atm` (deliberately, see the buoyancy comment in
+`RHS_Atm_Turb.cpp`). The siblings have no `ATM_COEFF_SHELL`; ATHAD_COND and ATHAD_PERID already ship `ATM_PRECIP_DIMENSIONAL=1`.
+Byte checks (2 it from scratch, 4 threads, every writer at 2; new binary unset against the old with `=1`, new with `=0`
+against the old unset): `ATM_COEFF_SHELL` (`python/coeffshell_2026-12-05`) 13 / 13 output files identical both ways, the control (new against old, both unset) 5 / 13; `ATM_PRECIP_DIMENSIONAL` (`python/precipdim_2026-12-05`, old binary = the COEFF_SHELL flip) 13 / 13 both ways, control 9 / 13. No NaN, all exit 0.
+
+### Measured at 40 iterations (2026-12-04)
 
 `python/step2_2026-12-04` (`run.sh`): 40 it from scratch, repo defaults with panorama and restarts off (`config_pgrid_new.xml`),
 24 threads, one binary (`cli/had` at `c370dca`), arms run one after the other, ~5 min each, all exit 0. Compared with `cmp_extrema.py`.
@@ -1158,7 +1188,7 @@ turbulent production -0.8 %, max `presgrad force` -2.4 %, min `w` +0.06 %, every
 prescribed branch the ~19x on the damping and forcing coefficients reaches almost nothing printed; what `Q_Latent` drives is overwritten
 by `densities()`. Says nothing about the free branch or about a raised `dt`, which is what HAD-LATM is for.
 
-Both stay default 0; the flip is the user's call.
+Both were default 0 when measured; both are default 1 since 2026-12-05 (above). The free-branch measurements (40 it `python/freepairs_2026-12-05`, 200 it `python/rktrue_2026-12-05/free200`) show the same picture: `Q_Latent` /18.66, the ice scheme off its caps, OLR / T / Psi unmoved within the free branch's ~4 % single-iteration spread.
 
 ## Sphere `.vts` and cloudview, written with the panorama (2026-11-27), `ATM_SPHERE` / `ATM_CLOUDVIEW` default 1
 

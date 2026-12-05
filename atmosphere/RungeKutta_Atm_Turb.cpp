@@ -104,7 +104,7 @@ void cAtmosphereModel::solveRungeKutta_Atmosphere_Turb(){
         costhe_tbl[j] = cos(the.z[j]);
     }
 
-    // ATM_RK_TRUE=1 (default 0; register row HAD-NS-ASYM, 2026-12-05) -- A TRUE RK4. The loop below runs all four stages on
+    // ATM_RK_TRUE (DEFAULT 1 since 2026-12-05, the user's instruction; =0 restores the in-place RK4; register row HAD-NS-ASYM) -- A TRUE RK4. The loop below runs all four stages on
     // one cell and writes the result straight into t, u, v, ...; stages 2-4 at (i,j,k) then read neighbours that are
     // already at n+1 (j-1, k-1, i-1) or still at n (j+1, k+1, i+1) instead of at the same intermediate stage, so the sweep
     // direction enters the result (ATM_RK_JREV flips the sign of the N-S asymmetry exactly) and, under collapse(2) over
@@ -114,9 +114,10 @@ void cAtmosphereModel::solveRungeKutta_Atmosphere_Turb(){
     // final = base + dt/6 (k1 + 2k2 + 2k3 + k4). The base (tn, un, ...), the stage-1 state (the fields as they enter) and
     // every clamp are the same as in the loop below; only the time level of the neighbours changes. The RHS writes no state
     // field it reads at a neighbour (nue is read at neighbours and set in TurbulenceAtm, not here), so pass A is race-free.
-    // Memory: 11 accumulators of im*jm*km doubles (~0.24 GB at im = 41). Default 0: the loop below, unchanged.
-    static const bool rk_true = [](){ const char* e = getenv("ATM_RK_TRUE"); const bool on = e && atoi(e) != 0;
-        if (on) printf("      AGCM: ATM_RK_TRUE=1 -- true RK4 (each stage's RHS from one frozen state for all cells)\n");
+    // Memory: 11 accumulators of im*jm*km doubles (~0.24 GB at im = 41). =0: the loop below, unchanged (the in-place RK4, the default before 2026-12-05).
+    static const bool rk_true = [](){ const char* e = getenv("ATM_RK_TRUE"); const bool on = !e || atoi(e) != 0;   // default 1
+        printf(on ? "      AGCM: ATM_RK_TRUE=1 (default) -- true RK4 (each stage's RHS from one frozen state for all cells)\n"
+                  : "      AGCM: ATM_RK_TRUE=0 -- the in-place RK4 (before 2026-12-05): breaks N-S symmetry, thread-count dependent\n");
         return on; }();
     if (rk_true) {
         auto make_geo = [&](int i, int j, CellGeometry& geo) {       // the same geometry as the loop below

@@ -361,7 +361,7 @@ private:
                             const char* e = getenv("ATM_FALLSPEED_RHO"); return e && atoi(e) != 0; }();
                         constexpr double rho_ref_fall = 1.2041;      // kg/m3, Earth surface air
 
-                        // ATM_PRECIP_DIMENSIONAL (DEFAULT 1 since 2026-11-30, =0 restores) — THE FLUX WAS NORMALISED TWICE.
+                        // ATM_PRECIP_DIMENSIONAL (DEFAULT 1 in ATHAD_PERID since 2026-11-30, in ATHAD since 2026-12-05; =0 restores) — THE FLUX WAS NORMALISED TWICE.
                         //
                         // These power laws invert the Marshall-Palmer flux/content relation. For
                         // an exponential size distribution the flux is P = B*lambda^-4.5 and the
@@ -393,9 +393,12 @@ private:
                         // Both caps (S_max, P_max_flux) remain, so the dimensional branch cannot
                         // reintroduce the NaN it was guarding against.
                         //
-                        // Default on in ATHAD_PERID (2026-11-30) and ATHAD_COND (ported 2026-12-02), together with ATM_MELT_LIMIT. DEFAULT 0 IN ATHAD.
+                        // Default on in ATHAD_PERID (2026-11-30) and ATHAD_COND (ported 2026-12-02), together with ATM_MELT_LIMIT.
+                        // ATHAD: DEFAULT 1 SINCE 2026-12-05 (the user: "make ATM_PRECIP_DIMENSIONAL the default"); =0 restores
+                        // the double normalisation exactly. ATM_MELT_LIMIT stays default 0 here. Every number recorded before
+                        // that date belongs to the normalised branch.
                         static const bool precip_dim = [](){
-                            const char* e = getenv("ATM_PRECIP_DIMENSIONAL"); return e && atoi(e) != 0; }();   // ATHAD: default 0
+                            const char* e = getenv("ATM_PRECIP_DIMENSIONAL"); return !(e && atoi(e) == 0); }();   // ATHAD: default 1
 
                         constexpr double P_norm_floor = 1.0e-6;      // kg/(m2*s) ~0.09 mm/d
                         double P_rain_0    = precip_dim ? 1.0 : std::max(m.P_rain.x[0][j][k],    P_norm_floor);

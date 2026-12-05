@@ -372,7 +372,9 @@ void cAtmosphereModel::RHS_Atmosphere_Turb(int i, int j, int k, const CellGeomet
     // were not, so the nondimensionalisation is split across two lengths that differ by 1/dr.
     //
     // WHY THIS IS A KNOB AND NOT A FIX: it moves every damping and forcing term by ~1/dr = 40,
-    // so every number in the README shifts. Default OFF, bit-identical when unset.
+    // so every number in the README shifts. DEFAULT ON SINCE 2026-12-05 (the user: "the shell
+    // length (ATM_COEFF_SHELL=1) becomes the default"); ATM_COEFF_SHELL=0 restores L_atm exactly.
+    // Every number recorded before that date belongs to L_atm.
     //
     // WHAT IT UNBLOCKS (README item 41): L_atm is the stretch AMPLITUDE, so holding the shell
     // at 300 km while varying zeta drives L_atm 15.7 km -> 462 km, a 29x swing, and drags all
@@ -380,7 +382,7 @@ void cAtmosphereModel::RHS_Atmosphere_Turb(int i, int j, int k, const CellGeomet
     // scan. So with this on, a zeta scan varies the grid and nothing else — which is the only
     // way the diffusive-CFL half of item 39's argument can be measured at all.
     static const bool coeff_shell = [](){
-        const char* e = getenv("ATM_COEFF_SHELL"); return e && atoi(e) != 0; }();
+        const char* e = getenv("ATM_COEFF_SHELL"); return !(e && atoi(e) == 0); }();   // default 1
     const double L_coeff = coeff_shell ? metricShellLength() : L_atm;
 
     double coeff_energy_p = u_0 * u_0 / (cp_l * t_0);
@@ -1083,7 +1085,7 @@ void cAtmosphereModel::RHS_Atmosphere_Turb(int i, int j, int k, const CellGeomet
     //      (RungeKutta_Atm_Turb.cpp:24), which is the right base state; only the divisor was
     //      wrong.
     //
-    //  (c) L_atm, NOT L_coeff. ATM_COEFF_SHELL is an EXPERIMENT on the damping and forcing
+    //  (c) L_atm, NOT L_coeff. ATM_COEFF_SHELL (default 1 since 2026-12-05) moves the damping and forcing
     //      COEFFICIENTS (item 4), worth ~29x. Letting a body force join that experiment would
     //      mean flipping the test knob changes the dynamics by 29x, which is precisely the
     //      confound ATM_COEFF_SHELL was created to remove. The buoyancy length is the one the

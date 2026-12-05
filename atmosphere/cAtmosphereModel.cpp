@@ -1810,7 +1810,7 @@ cout << endl << endl << endl << "      AGCM: run_3D_loop atm ...................
             for (int j = 0; j < jm; j++)
                 for (int k = 0; k < km; k++)
                     t_backup[idx++] = t.x[i][j][k];             // save dynamical t
-        // ATM_SFC_COUPLE (default 0; MultiLayerRadiation.h sfc_couple_on): this call, and only this one,
+        // ATM_SFC_COUPLE (default 1 since 2026-12-05; MultiLayerRadiation.h sfc_couple_on): this call, and only this one,
         // integrates the ground with a heat capacity against the actual level-1 air.
         const bool sfc_cpl = MultiLayerRadiation::sfc_couple_on();
         MultiLayerRadiation::sfc_coupled_call() = sfc_cpl;
@@ -2188,7 +2188,7 @@ cout << endl << endl << endl << "      AGCM: run_3D_loop atm ...................
                 ThermoAtm(*this).waterBudget(iter_n % diagnosticStride() == 0, "post-RK4");
                 moistBudget(*this, "post-RK4", iter_n);
 
-                static const bool prog_t = [](){ const char* e = getenv("ATM_PROGNOSTIC_T"); return e ? (atof(e) != 0.0) : false; }();
+                static const bool prog_t = [](){ const char* e = getenv("ATM_PROGNOSTIC_T"); return e ? (atof(e) != 0.0) : true; }();   // default 1 since 2026-12-05 (ThermoAtm.h)
                 if (rkMoistBase() && !prog_t) {                         // ATM_RK_MOIST_BASE (1): t without the radiation's change
                     #pragma omp parallel for collapse(2) schedule(static)
                     for (int j = 0; j < jm; j++)

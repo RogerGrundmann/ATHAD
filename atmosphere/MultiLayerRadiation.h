@@ -56,7 +56,7 @@ public:
         : m(model)
     {}
 
-    // ATM_SFC_COUPLE (default 0 = the per-call Newton step below, byte-identical; 2026-11-27, user: "the
+    // ATM_SFC_COUPLE (DEFAULT 1 since 2026-12-05; 0 = the per-call Newton step below, byte-identical to before; 2026-11-27, user: "the
     // coupled ground-air flux", with "Physical + speed-up knob" and "L_atm" as the time unit).
     //
     // WHY. The ground had no working energy balance in the time loop. The Newton step below solves the
@@ -73,13 +73,15 @@ public:
     //            (stable for any ACCEL; ACCEL -> infinity is the Newton step with the actual air);
     //   level 1  + H dt L_atm/u_0 / (rho_1 cp_1 dz_1)   (real time, not accelerated);
     //   both written AFTER the omega_rad blend, so the blend no longer touches the ground.
-    // ATM_SFC_HEATCAP [J/m2/K] default 2.1e8 (a 50 m water layer), ATM_SFC_ACCEL default 1. At ACCEL 1 the
+    // ATM_SFC_HEATCAP [J/m2/K] default 2.1e8 (a 50 m water layer), ATM_SFC_ACCEL default 1e4 (was 1). At ACCEL 1 the
     // ground is practically constant over any affordable run: one iteration is 0.03 s (COND, PERID) to
     // 0.2 s (ATHAD) on L_atm (CLAUDE.md item 47), so +180 W/m2 moves it ~1e-8 K per iteration.
     // Other callers of run() (diagnostic refreshes that restore t) keep the Newton step.
     static bool sfc_couple_on() {
+        // DEFAULT 1 since 2026-12-05 (HAD-PROG-T: the user chose B, free temperature, which needs the coupled ground --
+        // without it the Newton step cooled the equatorial ground 1500 -> 1132 K under ~1461 K air in 1000 it). =0 restores.
         static const bool v = [](){ const char* e = getenv("ATM_SFC_COUPLE");
-                                    return e && atoi(e) != 0; }();
+                                    return !(e && atoi(e) == 0); }();
         return v;
     }
     static bool& sfc_coupled_call() { static bool b = false; return b; }   // set by apply_radiative_heating
@@ -105,7 +107,7 @@ public:
     }
     static double sfc_accel() {
         static const double v = [](){ const char* e = getenv("ATM_SFC_ACCEL");
-                                      return (e && atof(e) > 0.0) ? atof(e) : 1.0; }();
+                                      return (e && atof(e) > 0.0) ? atof(e) : 1.0e4; }();   // default 1e4 since 2026-12-05 (DEFAULT since 2026-12-05, HAD-PROG-T, the user chose B: free temperature with the coupled ground)
         return v;
     }
 

@@ -1400,8 +1400,8 @@ public:
         // note at the surface anchor below.
         const double R_mix            = m.m_comp.R_mix;
 
-        // See the note at the T_i assignment. Default 0 = the profile stays prescribed and
-        // the model is bit-identical.
+        // See the note at the T_i assignment. DEFAULT 1 SINCE 2026-12-05 (HAD-PROG-T: the user chose B, free
+        // temperature everywhere, together with ATM_SFC_COUPLE=1, ACCEL 1e4); 0 = the profile prescribed as before.
         // ATM_PROGNOSTIC_T=2 (2026-12-04, option C of the HAD-PROG-T draft, for comparison only;
         // the user kept A as the default): HYBRID. Below the level where the adiabat first drops
         // under t_skin the column is prescribed exactly as in A (there max(t_skin, T_ad) = T_ad);
@@ -1410,7 +1410,7 @@ public:
         // switch is per column and sticky (once free, free to the lid), so the seam sits where
         // A's isothermal top begins and moves only with the surface temperature and composition.
         static const int prog_mode = [](){ const char* e = getenv("ATM_PROGNOSTIC_T");
-                                           const int v = e ? (int)atof(e) : 0;
+                                           const int v = e ? (int)atof(e) : 1;          // default 1 since 2026-12-05
                                            if (v == 2) std::cout << "   ATM_PROGNOSTIC_T=2: hybrid -- prescribed adiabat below the "
                                                                     "t_skin crossing, free temperature above it" << std::endl;
                                            return v; }();
@@ -1540,7 +1540,7 @@ public:
 
                         // Isothermal once the adiabat drops below the radiative skin value.
                         //
-                        // ATM_PROGNOSTIC_T (default 0): keep the temperature the dynamics
+                        // ATM_PROGNOSTIC_T (default 1 since 2026-12-05; 0 = prescribed): keep the temperature the dynamics
                         // and the radiation computed instead of overwriting it with this
                         // adiabat. Invariant 3 says radiation must SET the profile, and this
                         // line is why it does not; the knob exists to measure what the
