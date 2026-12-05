@@ -28,6 +28,8 @@ ap.add_argument("--zmax", type=float, default=0.0, help="show only the shell bel
 ap.add_argument("--ground", choices=("lava", "sea"), default="lava", help="colour ramp of the ground")
 ap.add_argument("--ground-name", default="magma ocean", help="label of the ground")
 ap.add_argument("--cloud-name", default="cloud deck (condensate)", help="label of the condensate contour")
+ap.add_argument("--branch", default="Prescribed profile on the default branch, not a converged climate.",
+                help="last sentence of the footer: which branch / run the state comes from")
 a = ap.parse_args()
 R_E = 6371.0e3
 T_CRIT_C = 647.096 - 273.15
@@ -214,8 +216,8 @@ text(f"cut faces: temperature;  " + ("cyan: the critical isotherm, 647 K (no liq
      f"thick white: the cloud deck (condensate > {a.cloud:g} g/kg)", 30, 50, 14, (0.75, 0.75, 0.75))
 if a.cloudview:
     text("outer surface: the cloudview colour (condensate column above the ground, a recipe, not radiative transfer)", 30, 75, 14, (0.75, 0.75, 0.75))
-text((f"lowest {h[-1]/1e3:.0f} km of the {h_top/1e3:.0f} km shell shown, " if a.zmax > 0 else f"shell ({h_top/1e3:.0f} km) ") + f"exaggerated {a.exag:g}x in height (true radius from the layer heights).  Prescribed profile on the "
-     f"default branch, not a converged climate.", 30, 25, 14, (0.75, 0.75, 0.75))
+text((f"lowest {h[-1]/1e3:.0f} km of the {h_top/1e3:.0f} km shell shown, " if a.zmax > 0 else f"shell ({h_top/1e3:.0f} km) ") + f"exaggerated {a.exag:g}x in height (true radius from the layer heights).  "
+     + a.branch, 30, 25, 14, (0.75, 0.75, 0.75))
 
 
 # labels with leaders, anchored on the face at 90 deg (the right-hand face from this camera), text over the dark interior
