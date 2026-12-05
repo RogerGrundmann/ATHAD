@@ -63,6 +63,8 @@ ap.add_argument("--title", default=None)
 ap.add_argument("--supersat", action="store_true",
                 help="shade where ATHAD's main curve lies above saturation (vapour partial pressure > p_sat(T))")
 ap.add_argument("--zoom", default=None, help="Tmin,Tmax,pmin,pmax: axis limits for a close-up (labels outside are dropped by matplotlib)")
+ap.add_argument("--inset", default=None, nargs="?", const="auto",
+                help="a zoomed panel beside the plot: 'auto' (around ATHAD's supersaturated band) or Tmin,Tmax,pmin,pmax")
 ap.add_argument("--flip", action="store_true", help="pressure axis upside down: high pressure at the bottom, as in an atmosphere")
 ap.add_argument("--perid-desc", default="12 bar over a 70 °C ocean",
                 help="second line of ATHAD_PERID's label (its ground pressure and temperature in the run drawn)")
@@ -80,7 +82,11 @@ EPOCHS = [  # name, colour (validated 3-slot set, all pairs), marker, descriptio
 
 plt.rcParams.update({"font.size": 10, "axes.edgecolor": MUTED, "axes.labelcolor": INK,
                      "xtick.color": MUTED, "ytick.color": MUTED, "text.color": INK})
-fig, ax = plt.subplots(figsize=(9.0, 6.4), dpi=150)
+if a.inset:                                  # a zoom panel to the right (no free area inside the plot is large enough)
+    fig, (ax, axz) = plt.subplots(1, 2, figsize=(11.6, 6.4), dpi=150, gridspec_kw=dict(width_ratios=(3.3, 1.0)))
+else:
+    fig, ax = plt.subplots(figsize=(9.0, 6.4), dpi=150)
+ZOOM = []                                    # what the zoom panel redraws: ("line", T, p, kwargs) / ("sup", Td, Tdew, pd, sup, col)
 ax.set_yscale("log")
 ax.set_xlim(150, 1600); ax.set_ylim((1000, 1e-5) if a.flip else (1e-5, 1000))
 
@@ -172,6 +178,7 @@ for (name, col, mk, desc, (Tp, txy)), arg in zip(EPOCHS, a.logs):
     T = np.array([r[1] for r in c]); p = np.array([r[2] for r in c]); pw = np.array([r[3] for r in c])
     ax.plot(T, p, color=col, lw=0.9, ls=(0, (4, 3)), alpha=0.7)                 # total pressure, for scale
     ax.plot(T, pw, color=col, lw=2.0, solid_capstyle="round")                  # water partial pressure
+    ZOOM.append(("line", T, pw, dict(color=col, lw=2.0, label=name)))
     if a.supersat and name == "ATHAD":
         # supersaturated: the vapour's partial pressure above saturation at the cell's temperature (over ice below the
         # triple point, over liquid up to the critical point; none above it). Shaded between the curve and the
@@ -185,7 +192,8 @@ for (name, col, mk, desc, (Tp, txy)), arg in zip(EPOCHS, a.logs):
         Tdew = np.interp(lpd, np.log10(pg), Tg, left=np.nan, right=TC)
         sup = (Td < Tdew) & np.isfinite(Tdew)
         ax.fill_betweenx(pd, Td, Tdew, where=sup, color=col, alpha=0.28, lw=0, zorder=2)
-        if sup.any():                         # label on the patch itself (a legend row would push the legend onto the AGNI text)
+        ZOOM.append(("sup", Td, Tdew, pd, sup, col))
+        if sup.any() and not a.inset:         # label on the patch itself (a legend row would push the legend onto the AGNI text)
             k = np.flatnonzero(sup)[np.argmax((Tdew - Td)[sup])]
             ax.annotate("super-\nsaturated", (0.5 * (Td[k] + Tdew[k]), pd[k]), (157, pd[k] * (25.0 if a.flip else 0.04)),
                         fontsize=7.5, color=col, ha="left", va="center", zorder=6,
@@ -230,6 +238,7 @@ for ex in a.extra:                                                             #
     c = read_column(path, int(it))
     T = np.array([r[1] for r in c]); pw = np.array([r[3] for r in c])
     ax.plot(T, pw, color=EPOCHS[0][1], lw=1.6, ls=ls, label=lab)
+    ZOOM.append(("line", T, pw, dict(color=EPOCHS[0][1], lw=1.6, ls=ls, label=lab)))
     ax.plot(T[0], pw[0], "o", ms=6, mfc="white", mec=EPOCHS[0][1], mew=1.2, zorder=5)
 
 if a.zoom:
@@ -239,6 +248,40 @@ if a.zoom:
         if t_.get_fontsize() > 7.5: t_.remove()
 ax.legend(loc="upper right", frameon=False, fontsize=8.5, bbox_to_anchor=(1.0, 0.87)) if a.flip else \
     ax.legend(loc="lower right", frameon=False, fontsize=8.5, bbox_to_anchor=(1.0, 0.13))
+if a.inset:
+    sups = [z for z in ZOOM if z[0] == "sup" and z[4].any()]
+    if a.inset != "auto":
+        x0, x1, y0, y1 = map(float, a.inset.split(","))
+    elif sups:                                  # the band with a margin: a factor 3 in p, 15 K in T
+        _, Td_, Tdew_, pd_, sup_, _ = sups[0]
+        x0, x1 = Td_[sup_].min() - 15.0, Tdew_[sup_].max() + 15.0
+        y0, y1 = pd_[sup_].min() / 3.0, pd_[sup_].max() * 3.0
+    else:
+        x0, x1, y0, y1 = 190.0, 320.0, 1e-4, 1e-1
+    axz.set_yscale("log"); axz.set_xlim(x0, x1); axz.set_ylim((y1, y0) if a.flip else (y0, y1))
+    Tl_ = np.linspace(max(x0, TT), max(x1, TT + 1e-3), 200); Ti_ = np.linspace(x0, min(x1, TT), 200)
+    if x1 > TT: axz.fill_between(Tl_, p_sat_liquid(Tl_), y1 * 10, color="#eef4fb", lw=0); axz.plot(Tl_, p_sat_liquid(Tl_), color=MUTED, lw=1.2)
+    if x0 < TT: axz.fill_between(Ti_, p_sat_ice(Ti_), y1 * 10, color="#f1f1f1", lw=0); axz.plot(Ti_, p_sat_ice(Ti_), color=MUTED, lw=1.2)
+    if x0 < TT < x1: axz.axvline(TT, color=MUTED, lw=0.8, ls=":")
+    for z in ZOOM:
+        if z[0] == "line": axz.plot(z[1], z[2], **{k: v for k, v in z[3].items() if k != "label"})
+        else:
+            _, Td_, Tdew_, pd_, sup_, col_ = z
+            axz.fill_betweenx(pd_, Td_, Tdew_, where=sup_, color=col_, alpha=0.35, lw=0, zorder=2)
+            k = np.flatnonzero(sup_)[np.argmax((Tdew_ - Td_)[sup_])]
+            axz.annotate("supersaturated:\nvapour above\nsaturation", (0.5 * (Td_[k] + Tdew_[k]), pd_[k]),
+                         (0.06, 0.06 if a.flip else 0.94), textcoords="axes fraction", fontsize=8, color=col_,
+                         va="bottom" if a.flip else "top", arrowprops=dict(arrowstyle="-", color=col_, lw=0.8))
+    axz.text(0.97, 0.97 if a.flip else 0.03, "ICE" if x1 <= TT else "", transform=axz.transAxes, ha="right",
+             va="top" if a.flip else "bottom", fontsize=8.5, color=MUTED, weight="bold")
+    axz.set_title("zoom", loc="left", fontsize=10, color=INK)
+    axz.set_xlabel("temperature [K]")
+    axz.grid(True, which="major", color=GRID, lw=0.6); axz.set_axisbelow(True)
+    for s in ("top", "right"): axz.spines[s].set_visible(False)
+    ind = ax.indicate_inset_zoom(axz, edgecolor=INK, alpha=0.8)
+    cons = ind.connectors if hasattr(ind, "connectors") else ind[1]    # matplotlib >= 3.10 / older
+    for cn in (cons or []): cn.set_visible(False)                       # they would cross the whole plot; the rectangle is enough
+    ax.text(x1 + 4, y0, "zoom ->", fontsize=7.5, color=INK, va="top" if a.flip else "bottom", ha="left")
 ax.set_xlabel("temperature [K]")
 ax.set_ylabel("pressure [bar]  (solid: water vapour partial pressure; dashed: total)")
 if a.km: ax.text(0.995, 0.005, "dots on the coloured curves: height above the ground in that column", transform=ax.transAxes, ha="right", va="bottom", fontsize=7.5, color=MUTED)
